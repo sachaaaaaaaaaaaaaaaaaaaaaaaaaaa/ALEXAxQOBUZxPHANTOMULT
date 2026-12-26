@@ -181,8 +181,50 @@ Input devices (--input):
         self.assertTrue(self.envoyer("arreter")["ok"])
         self.assertEqual(self.lancer.call_args.args[0][-1], "--arreter")
 
+    def test_options_du_foyer_strictement_locales(self):
+        (self.racine / "lecteur.dpapi").touch()
+        self.service.verifier_serveur.side_effect = ErreurPC("Hors ligne.")
+        initial = self.envoyer("etat")
+        noms = ("piece_explicite", "remplacer_file_vocal", "transfert_en_cours")
+        self.assertFalse(any(initial[nom] for nom in noms))
+        cle = initial["cle_options"]
+        with patch.object(bureau, "verrou", side_effect=lambda **_: nullcontext(True)):
+            for nom in noms:
+                demande = dict(nom=nom, cle_options=cle, activer=True)
+                self.assertTrue(self.envoyer("options_foyer", **demande)["ok"])
+                self.sauver.assert_called_once_with(dict(PROFIL, **{nom: True}))
+                self.profil.return_value = self.sauver.call_args.args[0]
+                self.sauver.reset_mock()
+                apres = self.envoyer("etat")
+                self.assertTrue(apres[nom])
+                self.assertFalse(self.envoyer("options_foyer", **demande)["ok"])
+                self.sauver.assert_not_called()
+                self.assertTrue(self.envoyer("options_foyer", nom=nom, cle_options=apres["cle_options"],
+                                             activer=False)["ok"])
+                self.sauver.assert_called_once_with(PROFIL)
+                self.profil.return_value = PROFIL.copy()
+                self.sauver.reset_mock()
+        self.service.assert_not_called()
+        self.ask.assert_not_called()
+
+    def test_options_refusees_si_autre_foyer_relais_actif_ou_valeur_invalide(self):
+        (self.racine / "lecteur.dpapi").touch()
+        self.service.verifier_serveur.side_effect = ErreurPC("Hors ligne.")
+        demande = dict(nom="transfert_en_cours", cle_options=self.envoyer("etat")["cle_options"], activer=True)
+        with patch.object(bureau, "verrou", return_value=nullcontext(False)):
+            self.assertFalse(self.envoyer("options_foyer", **demande)["ok"])
+        with patch.object(bureau, "verrou", side_effect=lambda **_: nullcontext(True)):
+            for modification in (dict(nom="sorties_100"), dict(nom="skill"), dict(activer=1), dict(activer="oui")):
+                self.assertFalse(self.envoyer("options_foyer", **dict(demande, **modification))["ok"])
+            for changement in (dict(skill=AUTRE), dict(compte="autre"), dict(serveur="autre"),
+                               dict(temporaire={"uri": "url-privee"})):
+                self.profil.return_value = dict(PROFIL, **changement)
+                self.assertFalse(self.envoyer("options_foyer", **demande)["ok"])
+        self.sauver.assert_not_called()
+
     def test_modifier_conserve_seulement_les_acces_du_foyer(self):
         with patch.object(bureau, "verrou", side_effect=lambda **_: nullcontext(True)):
+            self.profil.return_value.update(transfert_en_cours=True, remplacer_file_vocal=True, piece_explicite=True)
             self.profil.return_value["natif"] = {"lecteur": "lecteur-prive"}
             self.profil.return_value["temporaire"] = {"uri": "url-privee"}
             self.assertFalse(self.envoyer("modifier", skill=AUTRE)["ok"])
@@ -197,6 +239,8 @@ Input devices (--input):
             self.assertTrue(self.envoyer("modifier", skill=AUTRE)["ok"])
             profil = self.sauver.call_args.args[0]
             self.assertFalse("compte" in profil or "origine" in profil)
+            self.assertFalse("transfert_en_cours" in profil or "remplacer_file_vocal" in profil)
+            self.assertTrue(profil["piece_explicite"])
             self.assertEqual((profil["skill"], profil["jeton"], profil["natif"]["lecteur"]),
                              (AUTRE, PROFIL["jeton"], "lecteur-prive"))
 

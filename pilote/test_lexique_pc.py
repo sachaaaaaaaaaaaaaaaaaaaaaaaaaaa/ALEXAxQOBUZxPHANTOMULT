@@ -6,7 +6,7 @@ import unittest
 from lambda_function import NAMES, Refus
 from lexique_pc import COMMANDES, RECHERCHES
 from modele_pieces import (MODELE, MAX_PIECES_ALEXA, decoder, exemples_commandes,
-                           generer, _lieux, _oral)
+                           generer, suite_musicale, _lieux, _oral)
 
 
 ZONES = ["Salon", "Cuisine", "Chambre 2", "Bureau", "Entrée", "Terrasse"]
@@ -30,6 +30,52 @@ def phrases(zones):
 
 
 class Lexique(unittest.TestCase):
+    def test_commandes_du_modele_dans_la_reponse_libre(self):
+        for texte, demande in phrases(["Salon", "Cuisine"]):
+            nom = demande["name"]
+            if not nom.endswith("Ici") or nom[:-3] not in COMMANDES:
+                continue
+            with self.subTest(texte=texte):
+                libre = intention("MusiqueIci", recherche=texte)
+                self.assertEqual(suite_musicale(libre, ZONES), decoder(demande, ZONES))
+
+    def test_reponse_libre_chiffres_mots_et_ordres_incomplets(self):
+        for texte, action, valeur in (
+                ("baisse le volume s’il te plaît", "Baisser", ""),
+                ("tu peux baisser le volume", "Baisser", ""),
+                ("un peu moins fort", "Baisser", ""),
+                ("quelle musique joue", "Info", ""),
+                ("passe à la suivante", "Suivant", ""),
+                ("passe à la précédente", "Precedent", ""),
+                ("quel est le titre", "Info", ""),
+                ("Règle le volume à quatre pour cent", "Volume", "4"),
+                ("mets le son à 3 pour cent", "Volume", "3"),
+                ("arrête la musique dans dix minutes", "Minuterie", "10"),
+                ("minuterie de vingt-cinq minutes", "Minuterie", "25"),
+                ("annule la minuterie", "AnnulerMinuterie", ""),
+                ("annule s’il te plaît", "AnnulerChoix", ""),
+                ("le titre Coupe le son", "Titre", "Coupe le son")):
+            with self.subTest(texte=texte):
+                ordre = suite_musicale(intention("MusiqueIci", recherche=texte), ZONES)
+                self.assertEqual(ordre, dict(action=action, valeur=valeur, zone=None, destination=None))
+        for texte in ("arrête la musique dans plusieurs minutes", "règle le volume à -1",
+                      "baisse le volume dans la cave", "coupe le son de cette pièce",
+                      "reprends la musique de la cave",
+                      "minuterie", "transfère la musique", "ajoute à la file"):
+            with self.subTest(texte=texte), self.assertRaises(Refus):
+                suite_musicale(intention("MusiqueIci", recherche=texte), ZONES)
+
+    def test_reponse_libre_avec_correction_de_piece(self):
+        for texte, action, zone, valeur in (
+                ("coupe le son au salon", "Muet", "Salon", ""),
+                ("la cuisine", "Choisir", "Cuisine", ""),
+                ("baisse le volume de la cuisine", "Baisser", "Cuisine", ""),
+                ("mets le volume du bureau à quatre", "Volume", "Bureau", "4"),
+                ("arrête la musique sur la terrasse dans 10 minutes", "Minuterie", "Terrasse", "10")):
+            with self.subTest(texte=texte):
+                ordre = suite_musicale(intention("MusiqueIci", recherche=texte), ZONES)
+                self.assertEqual(ordre, dict(action=action, valeur=valeur, zone=zone, destination=None))
+
     def test_commandes_historiques_et_lieux_supplementaires(self):
         compilation = dict(phrases(["Salon", "Cuisine"]))
         for i in json.loads(MODELE.read_bytes())["interactionModel"]["languageModel"]["intents"]:

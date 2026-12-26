@@ -94,11 +94,19 @@ def _sourdine(service, profil, zone, joueur, plafond, muet):
     lecteur = joueur["player_id"]
     # Le mode « fake » de MA peut restaurer un ancien volume inconnu. Ne
     # jamais le démuter, ni envoyer d’ordre à un contrôle externe.
-    native = joueur.get("mute_control") == "native"
+    # destination() a déjà contrôlé l'identité et l'unicité de la sortie
+    # Sendspin si MA indique l'identifiant du client comme protocole actif.
+    natif = profil.get("natif") or {}
+    client = natif.get("client")
+    controles = ("native",)
+    if (joueur.get("provider") == "sendspin" and lecteur == natif.get("lecteur")
+            and client and client not in ("fake", "none") and joueur.get("active_output_protocol") == client):
+        controles += (client,)
+    native = joueur.get("mute_control") in controles
     if not native:
         if not muet:
             raise Refus("Cette sortie ne gère pas la sourdine native. Demandez un volume précis.")
-        if joueur.get("volume_control") != "native":
+        if joueur.get("volume_control") not in controles:
             raise Refus("Le contrôle de sourdine de cette enceinte est indisponible.")
         service("players/cmd/volume_set", player_id=lecteur, volume_level=0)
     else:

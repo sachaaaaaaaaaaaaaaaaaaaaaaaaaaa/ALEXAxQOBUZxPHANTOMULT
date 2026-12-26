@@ -148,7 +148,8 @@ class Commandes(unittest.TestCase):
     def test_transfert_et_minuterie_lies_au_nom_de_piece(self):
         with patch.object(cmd, "transferer", return_value="OK") as transfert:
             self.voix("TransfererPiece", zone="séjour", destination="terrasse")
-            transfert.assert_called_once_with(self.service, self.profil, "Séjour", "Terrasse")
+            transfert.assert_called_once_with(self.service, self.profil, "Séjour", "Terrasse",
+                                              confirmation_bureau=False)
             self.memoire.assert_called_once_with(self.profil, "Terrasse")
         with patch.object(cmd, "programmer", return_value="OK") as minuterie:
             self.voix("MinuteriePiece", zone="terrasse", minutes="10")
@@ -166,6 +167,22 @@ class Commandes(unittest.TestCase):
         self.assertTrue(bureau.executer(dict(requete, cle=resultat["cle"]))["ok"])
         self.assertEqual(self.ordres, [("player_queues/play_media", dict(
             queue_id=IDS[0], media=self.pistes[0]["uri"], option="add"))])
+
+    def test_confirmation_transfert_uniquement_depuis_le_bureau_et_pour_le_foyer_affiche(self):
+        with patch.object(cmd, "transferer", return_value="OK") as transfert:
+            demande = dict(action="option", zone="Séjour", operation="Transferer", valeur="Terrasse")
+            with self.assertRaises(Refus):
+                bureau.executer(demande)
+            transfert.assert_not_called()
+            demande["confirmation_transfert"] = bureau._cle_options(self.profil)
+            self.assertTrue(bureau.executer(demande)["ok"])
+            transfert.assert_called_once_with(self.service, self.profil, "Séjour", "Terrasse",
+                                              confirmation_bureau=True)
+            transfert.reset_mock()
+            self.profil["transfert_en_cours"] = True
+            with self.assertRaises(Refus):
+                bureau.executer(demande)
+            transfert.assert_not_called()
 
     def test_identite_de_la_skill_et_champs_compilables(self):
         self.assertTrue(cmd.modele_actuel(self.profil))

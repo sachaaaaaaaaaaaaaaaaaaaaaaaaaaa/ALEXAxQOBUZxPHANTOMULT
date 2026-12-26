@@ -144,10 +144,10 @@ function simulerPilote(t) {
     enfant.stdin.end = () => {};
     enfant.kill = () => { enfant.killed = true; enfant.finir(new Error("Expiration fictive")); };
     const expiration = setTimeout(enfant.kill, options.timeout);
-    enfant.finir = erreur => {
+    enfant.finir = (erreur, reponse = confirmation) => {
       clearTimeout(expiration);
       enfant.exitCode = erreur ? 1 : 0;
-      fin(erreur, JSON.stringify(confirmation));
+      fin(erreur, JSON.stringify(reponse));
     };
     enfants.push(enfant);
     return enfant;
@@ -158,18 +158,19 @@ function simulerPilote(t) {
 
 test("Une lecture rapide garde la réponse finale même si le pilote a signalé l’envoi", async t => {
   const {envoyer, enfants, commande} = simulerPilote(t);
+  const dialogue = {version:"1.0",response:{...confirmation.response,shouldEndSession:false}};
   const resultat = envoyer(commande);
   await Promise.resolve();
   enfants[0].stderr.emit("data", "STUDIO_LECTURE_1\n");
   t.mock.timers.tick(4699);
-  enfants[0].finir();
-  assert.deepEqual(await resultat, {statut:200,reponse:confirmation});
+  enfants[0].finir(null, dialogue);
+  assert.deepEqual(await resultat, {statut:200,reponse:dialogue});
   t.mock.timers.tick(20000);
   assert.equal(enfants[0].killed,false);
-  assert.deepEqual(await envoyer(commande), {statut:200,reponse:confirmation});
+  assert.deepEqual(await envoyer(commande), {statut:200,reponse:dialogue});
 });
 
-test("Après 4700 ms l’avis garde le dialogue ouvert, les doublons et le verrou jusqu’à la fin", async t => {
+test("À 4700 ms l’avis ferme le dialogue mais conserve la réponse et le verrou jusqu’à la fin", async t => {
   const {envoyer, enfants, commande} = simulerPilote(t);
   const autre = {...commande,id:"autre"};
   const resultat = envoyer(commande);
@@ -182,8 +183,8 @@ test("Après 4700 ms l’avis garde le dialogue ouvert, les doublons et le verro
   t.mock.timers.tick(1700);
   const avis = await resultat;
   assert.deepEqual(avis, {statut:200,reponse:{version:"1.0",response:{
-    shouldEndSession:false,outputSpeech:{type:"PlainText",
-      text:"Demande de lecture envoyée. Je n’ai pas encore la confirmation."}
+    shouldEndSession:true,outputSpeech:{type:"PlainText",
+      text:"Demande de lecture envoyée. Patientez, je n’ai pas encore la confirmation."}
   }}});
   assert.deepEqual(await doublon,avis);
   t.mock.timers.tick(3000);
@@ -213,6 +214,7 @@ test("Un signal tardif ferme le dialogue immédiatement et le délai total reste
   assert.equal(avis.reponse.response.shouldEndSession,true);
   assert.equal(avis.reponse.response.reprompt,undefined);
   assert.match(avis.reponse.response.outputSpeech.text,/Demande de lecture envoyée/);
+  assert.match(avis.reponse.response.outputSpeech.text,/Patientez/);
   t.mock.timers.tick(12999);
   assert.equal(enfant.killed,false);
   t.mock.timers.tick(1);

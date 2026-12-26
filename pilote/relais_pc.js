@@ -83,9 +83,10 @@ function executer(demande, repondre, lancer = execFile) {
     function prevenir() {
       if (!attente || !lectureEnvoyee() || interrompu || enfant.killed ||
           enfant.exitCode != null || enfant.signalCode != null) return;
+      // Tant que le pilote a le verrou, aucune nouvelle commande ne peut passer.
       repondre({version: "1.0", response: {
-        shouldEndSession: signal === "STUDIO_LECTURE_0\n",
-        outputSpeech: {type: "PlainText", text: "Demande de lecture envoyée. Je n’ai pas encore la confirmation."}
+        shouldEndSession: true,
+        outputSpeech: {type: "PlainText", text: "Demande de lecture envoyée. Patientez, je n’ai pas encore la confirmation."}
       }});
     }
     const preavis = setTimeout(() => { attente = true; prevenir(); }, 4700);

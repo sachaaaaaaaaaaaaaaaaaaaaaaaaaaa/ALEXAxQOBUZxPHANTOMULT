@@ -93,6 +93,15 @@ def _configuration(profil):
     return skill, zones, modele, normalise, version
 
 
+def modele_synchronise(profil):
+    """Comparer le générateur courant à la dernière synchronisation locale sans contacter Amazon."""
+    try:
+        _configuration(profil)
+        return True
+    except (Refus, KeyError, TypeError, ValueError, AttributeError, IndexError):
+        return False
+
+
 def _verifier_amazon(skill, normalise):
     # Le manifeste contrôle le nom français et l’unicité du service. Le tunnel
     # peut rester actif : le profileur ne fait aucun appel au relais.

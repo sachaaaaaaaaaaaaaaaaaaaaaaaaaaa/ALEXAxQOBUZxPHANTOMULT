@@ -24,6 +24,7 @@ namespace StudioMaison
             var liste=P();
             var nombre=T("",14,Vert,600);
             var aide=T("",14,Gris);
+            var rappel=T("",14,Gris);
             var maj=Bouton("Synchroniser la sélection",()=>{
                 var selection=cases.Where(c=>c.IsChecked==true).Select(c=>(string)c.Tag).ToArray();
                 if(!Confirmer("Envoyer à Amazon les noms des "+selection.Length+" pièces cochées, leurs phrases en français et les formulations de leurs raccourcis ? "+
@@ -35,6 +36,7 @@ namespace StudioMaison
                         etat["zones_alexa"]=r.Liste("zones_alexa").ToArray();
                         etat["synchronise"]=true;
                         etat["modele_actuel"]=true;
+                        etat["actualiser_modele"]=false;
                         if(r.ContainsKey("exemples_commandes"))etat["exemples_commandes"]=r["exemples_commandes"];
                         Aller(7,true);
                     });
@@ -51,6 +53,10 @@ namespace StudioMaison
                     n>maximum?"Sélectionnez au plus "+maximum+" pièces pour cette skill.":
                     "Les pièces non cochées restent disponibles dans le lecteur Qobuz.";
                 aide.Foreground=B(maj.IsEnabled?Gris:"#874416");
+                bool ancien=etat.Oui("actualiser_modele");
+                rappel.Foreground=B(ancien?"#874416":Gris);
+                rappel.Text=ancien?"Synchronisez la sélection avant de dire le nom d’une pièce seul. L’ancien modèle peut le confondre avec un ordre d’arrêt.":
+                    "Jusqu’à "+maximum+" pièces. Après synchronisation, dites le nom d’une pièce et attendez la question d’Alexa.";
             }
             foreach(var p in pieces){
                 string zone=p.Lire("zone");
@@ -77,7 +83,7 @@ namespace StudioMaison
                     Lien("Modifier les pièces",()=>Aller(5),"speaker")),
                     Trou(0,12),Duo(choix,nombre),liste,Filet(),
                     Duo(aide,maj),Trou(0,12),
-                    T("Le modèle français accepte jusqu’à "+maximum+" pièces. Un changement de nom nécessite une nouvelle synchronisation.",13,Gris))),
+                    rappel)),
                 Trou(0,16),Boite(P(PiloterRelais(),Filet(),
                     Presentation("mic","Essai avec les enceintes","Après compilation, démarrez le relais. Dans Test, dites « ouvre studio maison » puis essayez une phrase à faible volume. Le simulateur peut lancer la musique."),
                     Trou(0,12),Commandes(Lien("Console Alexa",ConsoleAlexa),Lien("Démarrage et test",()=>Etape(5),"arrow")))));

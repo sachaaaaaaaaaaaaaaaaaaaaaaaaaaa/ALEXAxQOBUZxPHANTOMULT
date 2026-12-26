@@ -4,7 +4,7 @@
 
 ## Installer ou réparer la skill
 
-Studio Maison 1.5 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
+Studio Maison 1.6 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
 
 1. Dans **Installation → Alexa**, cliquez sur **Connexion Amazon**. Validez dans le navigateur et dans la fenêtre Amazon, sans lier AWS. Arrêtez le relais s’il est actif.
 2. Cliquez sur **Installer la skill** et confirmez. L’application recherche le brouillon Studio Maison du compte avant de demander sa [création chez Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-operations.html). Elle compile les commandes françaises. Si l’[activation de développement](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-enablement.html) nécessite un point d’entrée, elle se poursuit au premier démarrage du relais.
@@ -15,9 +15,9 @@ Pour une installation reconnue, utilisez **Réparer la skill** avec le relais ar
 
 ## Commandes Alexa de Studio Maison
 
-Dans Studio Maison 1.5 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
+Dans Studio Maison 1.6 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
 
-**Si la version 1.3 ou 1.4 était déjà synchronisée**, vous pouvez conserver son modèle tant que les pièces vocales et leurs raccourcis sont inchangés. Avec une version plus ancienne, synchronisez la sélection. Recommencez après tout changement de nom, de sélection ou de raccourci. Le [générateur Windows](pilote/modele_pieces.py) et son [lexique français](pilote/lexique_pc.py) distinguent notamment l’arrêt de la musique, la sourdine et la reprise. Le fichier `fr-FR.json` seul ne contient pas les nouvelles commandes. Ne le recopiez pas par-dessus le modèle synchronisé.
+**Après une mise à jour depuis la version 1.5 ou une version antérieure**, synchronisez une fois la sélection pour pouvoir dire le nom de la pièce seul. Un ancien modèle peut interpréter ce nom comme un ordre d’arrêt. Recommencez après tout changement de nom, de sélection ou de raccourci. Le [générateur Windows](pilote/modele_pieces.py) et son [lexique français](pilote/lexique_pc.py) distinguent notamment l’arrêt de la musique, la sourdine et la reprise. Le fichier `fr-FR.json` seul ne contient pas les nouvelles commandes. Ne le recopiez pas par-dessus le modèle synchronisé.
 
 ### Tester sans musique, puis confirmer le son
 

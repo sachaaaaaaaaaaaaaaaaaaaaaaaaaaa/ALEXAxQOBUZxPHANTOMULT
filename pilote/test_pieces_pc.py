@@ -186,6 +186,40 @@ class Pieces(unittest.TestCase):
                         commande_piece(api, dict(profil, sorties_100=champ), intention("VolumeSalon", "100"))
                     api.assert_not_called()
 
+    def test_retrait_des_autorisations_permet_arret_baisse_et_nouveau_reglage(self):
+        for cle, joueur, autorisation, ancien, maximum in (
+                ("pc", ACTIF, {"sorties_100": ["pc"]}, 100, 5),
+                (self.un, UN, {"sorties_100": [self.un]}, 75, 15),
+                (self.un, UN, {"sortie_20": self.un}, 20, 15)):
+            with self.subTest(cle=cle, ancien=ancien):
+                profil = configurer_pieces(self.liste, dict(AVEC_PC, **autorisation), [choix(cle, ancien)])
+                profil.pop(next(iter(autorisation)))
+                self.assertEqual(resume_pieces(profil)[0]["plafond"], maximum)
+                self.assertEqual(profil["pieces"]["Salon"]["plafond"], ancien)
+                fort = dict(joueur, volume_level=ancien)
+                for action, ordre in (
+                        ("ArreterSalon", call("player_queues/stop", queue_id=joueur["player_id"])),
+                        ("PauseSalon", call("player_queues/pause", queue_id=joueur["player_id"])),
+                        ("BaisserSalon", call("players/cmd/volume_set", player_id=joueur["player_id"],
+                                             volume_level=maximum))):
+                    api = Mock(side_effect=[fort, None])
+                    commande_piece(api, profil, intention(action))
+                    self.assertEqual(api.call_args_list, [lire(joueur), ordre])
+                with self.assertRaises(Refus):
+                    configurer_pieces(self.liste, profil, [choix(cle, maximum + 1)])
+                repare = configurer_pieces(self.liste, profil, [choix(cle, 3)])
+                self.assertEqual(repare["pieces"]["Salon"]["plafond"], 3)
+
+    def test_retrait_partiel_et_limites_enregistrees_invalides(self):
+        profil = configurer_pieces(self.liste, dict(AVEC_PC, sorties_100=[self.un, self.deux]),
+                                   [choix(self.un, 100), choix(self.deux, 80, "Cuisine")])
+        profil.update(sorties_100=[self.deux], sortie_20=self.un)
+        self.assertEqual([p["plafond"] for p in resume_pieces(profil)], [20, 80])
+        for plafond in (101, 0, "100", True, 42.0):
+            with self.subTest(plafond=plafond), self.assertRaises(Refus):
+                profil["pieces"]["Salon"]["plafond"] = plafond
+                resume_pieces(profil)
+
     def test_pc_non_associe_ou_au_repos_et_profil_sans_lecteur_web(self):
         self.assertFalse(inventaire(self.liste, PROFIL)["enceintes"][0]["disponible"])
         with self.assertRaises(Refus):

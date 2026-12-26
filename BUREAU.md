@@ -1,12 +1,12 @@
-# Installer Studio Maison 1.5 sur un PC Windows
+# Installer Studio Maison 1.6 sur un PC Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.5.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.5.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.5.0)
+**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.6.0)
 
 **Écoutez Qobuz sur le PC, sur une enceinte réseau ou dans plusieurs pièces.** Studio Maison installe ses outils, accompagne la création du serveur et relie votre skill Alexa à Music Assistant. Vous validez vos comptes et choisissez où la musique doit sortir. Le navigateur peut ensuite être fermé.
 
 | Votre objectif | Où aller |
 | --- | --- |
-| Passer à la 1.5 | [Conserver le foyer existant](#mise-à-jour) |
+| Passer à la 1.6 | [Conserver le foyer existant](#mise-à-jour) |
 | Installer ou vérifier la skill de développement | [Installation Alexa](#4-alexa) et [Gestion Alexa](#gestion-alexa) |
 | Donner une commande fixe sans ouvrir Studio Maison | [Alexa Smart Home](#alexa-smart-home) ou [Routines personnelles](#routines-personnelles) |
 | Préparer un nouveau PC | [Installation en six étapes](#première-installation) |
@@ -42,18 +42,35 @@ Dans le dossier de téléchargement, ouvrez PowerShell et exécutez la commande 
 Get-FileHash -Algorithm SHA256 -LiteralPath .\StudioMaison.exe
 ~~~
 
-Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.5.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.5.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
+Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.6.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
 
 </details>
 
 ## Mise à jour
 
+### Depuis la version 1.5 ou une version antérieure
+
+Utilisez une fois le [nouvel EXE](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe). Ces versions ne disposent pas encore du menu **Mises à jour**.
+
 1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
-2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.5 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
+2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.6 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
 3. Vérifiez les lecteurs dans **Pièces**. Pour activer le choix de pièce en deux temps, synchronisez la sélection dans [Commandes Alexa](#commandes-alexa) avec le relais arrêté, même si les pièces et raccourcis sont inchangés. Contrôlez le résultat dans **Gestion Alexa → Vérifier Alexa**.
-4. Relancez le relais depuis la version 1.5, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
+4. Relancez le relais depuis la version 1.6, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
 
 5. Ouvrez [Conversation](#conversation). Choisissez si Alexa doit attendre une autre commande et si Studio Maison doit suspendre ou atténuer la musique. **Le microphone local reste coupé par défaut.**
+
+### Depuis la version 1.6
+
+1. Dans **Mises à jour**, cliquez sur **Vérifier maintenant**. Un indicateur dans le menu signale les nouvelles versions. Ouvrez **Notes de version** pour lire les changements avant de continuer.
+2. Choisissez **Télécharger**. Le lecteur reste disponible. Vous pouvez annuler le téléchargement ou le supprimer avant l’installation.
+3. Mettez le lecteur du PC en pause. Choisissez **Installer et redémarrer** et confirmez. Seule l’application redémarre. Le relais de cette installation, s’il est actif, s’arrête pendant le remplacement puis reçoit une demande de démarrage. Si une autre copie pilote Alexa, arrêtez son relais depuis cette copie et réessayez.
+4. Vérifiez la version affichée, l’état de la connexion et les éventuelles instructions de synchronisation. **Mises à jour** ne modifie pas le modèle Amazon. En cas d’interruption, vérifiez le relais dans **Réglages** et rouvrez Studio Maison par le menu Démarrer.
+
+![Page Mises à jour et réglage de la vérification automatique](docs/mises-a-jour.png)
+
+La recherche automatique est activée à chaque ouverture de l’application. Décochez **Vérifier automatiquement au démarrage** pour passer en mode manuel. Studio Maison consulte la [dernière version stable sur GitHub](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) sans envoyer les données du foyer. Hors connexion, la version installée reste disponible.
+
+Le programme vérifie le dépôt, la version, les deux [empreintes fournies par GitHub](https://docs.github.com/en/rest/releases/assets#get-a-release-asset), le fichier SHA-256 et les métadonnées Windows. Ces contrôles dépendent du même dépôt. L’EXE ne porte pas de signature d’éditeur. En cas de divergence, retéléchargez la publication officielle. Une ancienne copie du programme reste à côté du dossier d’installation dans un dossier `StudioMaison.precedent-…`.
 
 **Évitez de réassocier un serveur qui fonctionne.** Le bouton **Réassocier le serveur** remplace le profil local. Il faut alors refaire les associations audio, les pièces et le tunnel fixe.
 
@@ -141,11 +158,11 @@ Le PC doit rester allumé, connecté au réseau, avec la session Windows du foye
 
 Vous pouvez créer des pièces sans nombre prédéfini. Chaque pièce nécessite un lecteur distinct. Le PC ne peut servir que dans une pièce. Les noms comportent de 1 à 48 caractères, dont au moins une lettre. Les lettres latines, chiffres, espaces, apostrophes et tirets sont acceptés. Deux noms qui ne diffèrent que par la casse ou les accents ne sont pas distingués.
 
-**Volume** — Le plafond initial est de **5 %**. Cette version locale permet de choisir un plafond de **1 à 100 %** pour chaque sortie autorisée dans le profil. Une autre sortie reste limitée à 5 % sur le PC ou à 15 % sur le réseau, sauf autorisation antérieure à 20 %. L’autorisation du PC ne se transmet pas à une nouvelle sortie audio. Enregistrer un plafond ne change pas le niveau actuel. La lecture est bloquée si le niveau du lecteur dépasse le plafond ou reste inconnu. Vérifiez aussi le volume Windows et les commandes physiques. Le volume se règle pièce par pièce.
+**Volume** — Le plafond initial est de **5 %**. Par défaut, le maximum est de **5 % sur le PC** et **15 % sur le réseau**. Si un profil possède déjà une autorisation spécifique, la liste propose jusqu’à 20 % ou 100 % pour la seule sortie autorisée. La mise à jour n’accorde aucune nouvelle autorisation. Après révocation, la limite est ramenée au maximum autorisé. L’autorisation du PC ne se transmet pas à une nouvelle sortie audio. Enregistrer un plafond ne change pas le niveau actuel. La lecture est bloquée si le niveau du lecteur dépasse le plafond ou reste inconnu. Vérifiez aussi le volume Windows et les commandes physiques. Le volume se règle pièce par pièce.
 
-Si le profil exige une pièce explicite, précisez la pièce dans chaque demande vocale. Une commande sans lieu entraîne une demande de précision, même après une première commande réussie.
+Si **Exiger le nom de la pièce** est activé dans [Conversation](#conversation), précisez la pièce dans la demande ou juste avant. Une commande sans lieu entraîne une demande de précision, même après une première commande réussie.
 
-Vous pouvez donner la pièce séparément. Dites « Bureau », attendez la question et répondez « Joue La Bohème » ou « L’artiste Charles Aznavour ». Le nom de la pièce seul ne doit pas interrompre la lecture. La sélection vaut pour la réponse qui suit. Après une mise à jour, resynchronisez les commandes Alexa pour installer ce dialogue dans le brouillon français.
+Vous pouvez donner la pièce séparément. Dites « Bureau », attendez la question et répondez « Joue La Bohème » ou « L’artiste Charles Aznavour ». Le nom de la pièce seul ne doit pas interrompre la lecture. Répondez tant qu’Alexa écoute. Le choix vaut pour la réponse suivante du même appareil dans la même session, pendant moins de 45 secondes. Une réponse tardive sans lieu demande une nouvelle précision. Après une mise à jour, resynchronisez les commandes Alexa pour installer ce dialogue dans le brouillon français.
 
 Une paire stéréo doit être reconnue comme un seul lecteur. Les autres lecteurs Sendspin et les appareils sans identité ou volume vérifiables ne sont pas sélectionnables. Une enceinte éteinte peut conserver son affectation inchangée. Un changement d’identité ou une sortie indisponible ne redirige jamais la musique vers une autre pièce.
 
@@ -222,6 +239,24 @@ Pour éviter de répéter « demande à Studio Maison », dites **« Alexa, Stud
 
 ![Réglages de conversation, d’atténuation et d’association d’un Echo fictif](docs/conversation.png)
 
+### Choix de pièce et transferts
+
+Arrêtez le relais et attendez la restauration de la destination Alexa. Dans **Conversation → Choix de pièce et transferts**, chaque réglage est enregistré sur ce PC. Les trois options sont désactivées dans un nouveau foyer. Redémarrez ensuite le relais.
+
+| Option | Effet si vous l’activez |
+| --- | --- |
+| Exiger le nom de la pièce | Nommez le lieu directement ou en deux temps. Studio Maison ne choisit plus de pièce implicite. |
+| Remplacer une file en pause ou au repos par la voix | Un transfert vocal peut remplacer les titres qui attendaient dans la pièce d’arrivée. |
+| Remplacer une lecture en cours | Un transfert peut interrompre la musique qui joue dans la pièce d’arrivée et remplacer sa file. |
+
+**Attention** — Une fois le remplacement autorisé, Alexa ne demandera pas de confirmation à chaque transfert. Windows vous demande toujours de confirmer dans le lecteur.
+
+![Les trois options de choix de pièce et de transfert désactivées dans un foyer fictif](docs/options-foyer.png)
+
+**Essai sans lancer de musique** — Avec le lecteur au repos et l’enchaînement activé, dites « Alexa, Studio Maison », puis « Salon ». Après la question d’Alexa, demandez « Quel est le titre en cours ? ». Dites « stop » pour fermer la session. « Annule » pendant la question abandonne le choix. Une commande comme « baisse le volume » reste une commande de lecture. Un raccourci déjà synchronisé, par exemple « nom du morceau », doit viser la pièce que vous venez de choisir.
+
+Si une lecture Qobuz tarde à être confirmée, Alexa peut demander de patienter puis fermer la conversation. L’ordre a déjà été envoyé. Vérifiez le lecteur avant de reformuler. L’avis n’atteste pas que le son est sorti.
+
 La [fenêtre d’écoute d’Alexa](https://developer.amazon.com/en-US/docs/alexa/custom-skills/manage-skill-session-and-session-attributes.html) ne dure que quelques secondes. Après une interruption prolongée, rouvrez Studio Maison. Le réglage ne transforme pas l’Echo en microphone permanent pour la skill.
 
 **Quand la musique réagit-elle ?** Le relais reçoit l’ouverture de Studio Maison après reconnaissance par Alexa. Une demande directe en une phrase ou une routine peut arriver sans cette ouverture. Une question météo ne lance pas Studio Maison. Pour détecter le mot de réveil indépendamment de la skill, consultez [Écoute locale](#écoute-locale).
@@ -234,7 +269,7 @@ Le relais intervient seulement sur une piste Qobuz active et vérifiable, sur un
 
 L’association sert à dire « suivant » ou « mets en pause » dans la bonne pièce, même si un autre Echo a commandé le foyer juste avant.
 
-1. Synchronisez les pièces vocales et vérifiez que le relais 1.5 est en ligne.
+1. Synchronisez les pièces vocales et vérifiez que le relais 1.6 est en ligne.
 2. Dans **Conversation → Echo et pièces**, cliquez sur **Détecter un Echo**.
 3. Dans les 90 secondes, dites **« Alexa, Studio Maison »** sur l’appareil à associer. Évitez les autres Echo et le simulateur pendant cette opération. Si deux appareils répondent, relancez la détection.
 4. Lorsque l’application indique qu’un appareil a répondu, donnez-lui un nom local, choisissez sa pièce et cliquez sur **Associer cet Echo**.
@@ -272,8 +307,8 @@ Ouvrez **Scripts → Actualiser l’aperçu**. Pour chaque pièce, Studio Maison
 ![Sélection des scripts du foyer, état des éléments conformes et commandes à créer](docs/smart-home.png)
 
 1. Cochez uniquement les scripts souhaités. Pour un premier essai, choisissez une pause. Examinez les lignes **À créer**, **Conforme** et les éventuels conflits.
-2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.5 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
-3. Laissez le relais 1.5 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
+2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.6 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
+3. Laissez le relais 1.6 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
 4. Si vous modifiez une pièce ou un raccourci, actualisez l’aperçu et resynchronisez. Faites cette opération séparément de la synchronisation du modèle vocal. Évitez les modifications simultanées dans un autre éditeur. Un script de même nom ou modifié en dehors de Studio Maison est préservé.
 
 ### Relier les scripts à Alexa
@@ -340,10 +375,10 @@ Dites **« Alexa, Studio Maison »**, puis une des phrases ci-dessous. Avec **En
 | « Ajoute au salon le titre Get Lucky » | Ajoute un titre à la fin de la file sans lancer la lecture. |
 | « Ajoute ce titre à mes favoris au salon » | Ajoute la piste courante aux favoris de Music Assistant. Selon vos réglages, cet ajout peut aussi être synchronisé avec Qobuz. |
 | « Arrête la musique dans dix minutes au salon » | Programme un arrêt. « Annule la minuterie au salon » l’annule. |
-| « Transfère la musique du salon vers la cuisine » | Déplace la file Qobuz du salon vers la cuisine et remplace l’ancienne file de la cuisine. |
+| « Transfère la musique du salon vers la cuisine » | Déplace la file Qobuz du salon vers la cuisine si la file de destination est vide ou si son remplacement est autorisé. |
 | « Joue partout le titre Get Lucky » ou « arrête la musique partout » | Vise les pièces synchronisées avec Alexa. Le réglage du volume reste individuel. |
 
-**Dernière pièce** — Avec une seule pièce vocale, les commandes sans lieu la ciblent. Avec plusieurs pièces et sans Echo associé, indiquez d’abord le nom d’une pièce. Le relais conserve la dernière commande individuelle réussie dans le profil Windows du foyer. Après un transfert, il retient la destination. Si la pièce a été retirée ou réaffectée, précisez de nouveau le nom.
+**Dernière pièce** — Lorsque le nom de la pièce est facultatif, la règle suivante s’applique. Avec une seule pièce vocale, les commandes sans lieu la ciblent. Avec plusieurs pièces et sans Echo associé, indiquez d’abord le nom d’une pièce. Le relais conserve la dernière commande individuelle réussie dans le profil Windows du foyer. Après un transfert, il retient la destination. Si la pièce a été retirée ou réaffectée, précisez de nouveau le nom.
 
 **Depuis le PC** — Sélectionnez une seule pièce dans **Lecteur Qobuz → Options de lecture**. Pour ajouter un morceau précis à la file, cherchez un titre et cliquez sur **Ajouter à la file** à côté du résultat. Les options de la pièce comprennent la répétition, la lecture aléatoire, la sourdine, les détails du titre, les favoris, le transfert et la minuterie.
 
@@ -351,7 +386,7 @@ Dites **« Alexa, Studio Maison »**, puis une des phrases ci-dessous. Avec **En
 
 - **Sourdine** — Sans sourdine native, l’application peut réduire le niveau à zéro si la commande directe du volume est disponible. Rétablissez alors un niveau précis et faible. Aucun ancien volume inconnu n’est restauré.
 - **Minuterie** — Le relais automatique doit rester actif. Programmez de 1 à 180 minutes pendant la lecture de Qobuz. Une nouvelle minuterie remplace la précédente pour cette pièce. À l’échéance, le relais revérifie l’identité, la source et la lecture. Une piste en pause, un groupe ou une autre source ne sont pas arrêtés. Après plus d’une minute d’indisponibilité, l’arrêt expire.
-- **Transfert** — Allumez les deux appareils et utilisez des lecteurs indépendants. La musique quitte la pièce de départ. Sa file Qobuz remplace celle de destination, y compris si elle est en pause. Le profil local peut autoriser ce remplacement même pendant une autre lecture. La destination conserve son propre volume. Évitez les commandes simultanées. Le pilote vérifie les deux plafonds et refuse les files de départ mixtes, dynamiques ou non vérifiables.
+- **Transfert** — Allumez les deux appareils et utilisez des lecteurs indépendants. La musique quitte la pièce de départ. Par défaut, Alexa demande une destination libre avec une file vide. Dans le lecteur Windows, vous pouvez confirmer le remplacement d’une file au repos ou en pause. Consultez les [autorisations de remplacement](#choix-de-pièce-et-transferts) pour les autres cas. La destination conserve son propre volume. Évitez les commandes simultanées. Le pilote vérifie les deux plafonds et refuse les files de départ mixtes, dynamiques ou non vérifiables.
 
 ## Diffusion dans plusieurs pièces
 
@@ -414,7 +449,7 @@ Le bilan contrôle l’identité du serveur, l’accès au catalogue Qobuz, les 
 - [ ] Si vous avez une pièce nommée Salon, essayez « demande à studio maison de mettre la musique en pause au salon ». « Stop » seul ferme le dialogue.
 - [ ] À la prochaine ouverture de session Windows, contrôlez la connexion et relancez un titre sans ouvrir le lecteur Web.
 
-Les captures montrent un foyer fictif. La version 1.5 a retrouvé une skill existante et validé ses six contrôles en lecture seule. La création d’un script de pause et la réception de sa commande ont été vérifiées sur un serveur Home Assistant réel avec un lecteur au repos. La création d’une nouvelle skill et les opérations de réparation et de retrait ont été testées en simulation. La liaison à un compte Alexa Smart Home, les routines du téléphone et les essais sur Echo et Phantom Ultimate restent à vérifier sur place.
+Les captures montrent un foyer fictif. En 1.6, le profileur Amazon a reconnu les 23 phrases du foyer de test. Le simulateur français a validé le choix du salon, la demande du titre en cours au repos et la fermeture de session. Ces vérifications écrites ne mesurent pas la reconnaissance au microphone. La version 1.5 a retrouvé une skill existante et validé ses six contrôles en lecture seule. La création d’un script de pause et la réception de sa commande ont été vérifiées sur un serveur Home Assistant réel avec un lecteur au repos. La création d’une nouvelle skill et les opérations de réparation et de retrait ont été testées en simulation. La liaison à un compte Alexa Smart Home, les routines du téléphone et les essais sur Echo et Phantom Ultimate restent à vérifier sur place.
 
 ## Réglages disponibles
 
@@ -452,11 +487,11 @@ Les captures montrent un foyer fictif. La version 1.5 a retrouvé une skill exis
 | Le micro ne réagit pas | Vérifiez le moteur vocal, le micro par défaut et les autorisations Windows. Laissez l’application ouverte et non réduite. Testez dans le calme. |
 | Amazon refuse la création ou le compte est ambigu | Utilisez **Gestion Alexa → Vérifier Alexa**. Vérifiez le compte développeur, sa seule organisation et l’absence d’un autre brouillon Studio Maison. Si besoin, ouvrez **Configuration manuelle**. |
 | Un script HA est en conflit | Vérifiez les noms déjà utilisés dans Home Assistant et l’état du script. N’écrasez pas une modification externe. |
-| Le script est créé mais ne commande rien | Vérifiez que le relais 1.5 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
+| Le script est créé mais ne commande rien | Vérifiez que le relais 1.6 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
 | La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
 | Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
 | **Tester les phrases** reste grisé | Vérifiez l’association du serveur. Arrêtez le relais et synchronisez la sélection depuis la version 1.3 avant de relancer le relais. |
-| Le transfert est refusé | Vérifiez que la source lit des titres Qobuz et que les deux lecteurs sont allumés, indépendants et sans annonce en cours. Si le profil protège une lecture en cours à destination, mettez-la en pause. Aucun vidage manuel de file n’est nécessaire. |
+| Le transfert est refusé | Vérifiez que la source lit des titres Qobuz et que les deux lecteurs sont allumés, indépendants et sans annonce en cours. Si une file existe déjà, mettez la destination en pause puis confirmez le transfert dans le lecteur Windows. |
 | Le nom d’une pièce manque dans Alexa | Enregistrez les pièces, arrêtez le relais et vérifiez les cases cochées dans **Commandes Alexa**. Relancez la synchronisation, puis le relais. |
 | Une seule enceinte joue | Vérifiez la sélection, la disponibilité des lecteurs et le nombre de flux autorisés. Essayez la [file commune](#diffusion-dans-plusieurs-pièces) si les enceintes le permettent. |
 | Le tunnel nommé ne se connecte pas | Vérifiez le domaine, la route HTTP locale, le jeton et le port 17831. Le relais ne bascule pas sur une adresse aléatoire en cas d’erreur. |

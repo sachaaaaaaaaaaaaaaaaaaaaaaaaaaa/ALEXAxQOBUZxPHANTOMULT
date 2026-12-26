@@ -41,6 +41,16 @@ class TestCampagne(unittest.TestCase):
         self.distant.return_value = (assistant._normaliser(modele), "etag-prive")
         self.commandes = [i for i in modele["languageModel"]["intents"] if not i["name"].startswith("AMAZON.")]
 
+    def test_detecter_modele_anterieur_sans_appel_amazon(self):
+        self.assertTrue(testeur.modele_synchronise(self.profil))
+        ancien = voix.generer(self.profil["zones_alexa"])["interactionModel"]
+        for cle in ("dialog", "prompts"):
+            ancien.pop(cle)
+        self.profil["modele_alexa"]["empreinte"] = assistant._empreinte(assistant._normaliser(ancien))
+        self.assertFalse(testeur.modele_synchronise(self.profil))
+        self.distant.assert_not_called()
+        self.ask.assert_not_called()
+
     def verifier_confidentialite(self, reponse):
         texte = json.dumps(reponse, ensure_ascii=False)
         for interdit in (SKILL, "serveur-prive", "jeton-prive", "etag-prive", "contenu-prive", "sortie-0"):

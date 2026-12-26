@@ -84,7 +84,7 @@ namespace StudioMaison
                 string message=lien.Lire("etat");
                 detail.Text=!disponible?"Le serveur ou la skill a changé. Rouvrez Alexa Smart Home.":
                     !actif?(message.Length>0?message:"Préparez des commandes fixes à utiliser sans prononcer « Studio Maison »."):
-                    !app.etat.Oui("relais")?"Démarrez le relais 1.5 dans Réglages pour recevoir les commandes.":
+                    !app.etat.Oui("relais")?"Démarrez le relais 1.6 dans Réglages pour recevoir les commandes.":
                     (n>0?n+(n==1?" script actif":" scripts actifs")+"  ·  ":"")+
                     (message.Length>0?message:"Vérifiez le relais et le jeton du foyer.");
                 if(!disponible){saisie?.Clear();apercu=null;}

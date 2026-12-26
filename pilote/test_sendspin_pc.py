@@ -71,6 +71,19 @@ class TestSendspinPC(unittest.TestCase):
             self.assertEqual("pc" in garde["sorties_100"], maximum == 100)
             self.assertIn("a"*64, garde["sorties_100"])
 
+    def test_reappairage_apres_revocation_et_liste_dupliquee(self):
+        self.service.return_value = [LECTEUR]
+        ancienne = dict(NATIF, lecteur="ancien-pc")
+        for droits in ([], ["pc", "pc", "a"*64]):
+            with self.subTest(droits=droits):
+                profil = dict(PROFIL, natif=ancienne, sorties_100=droits,
+                              pieces={"Bureau": dict(cle="pc", lecteur="ancien-pc", plafond=80)})
+                audio.associer_lecteur(profil, NATIF["sortie"], Mock())
+                garde = self.sauver.call_args.args[0]
+                self.assertEqual(garde["pieces"]["Bureau"]["plafond"], 5)
+                self.assertEqual(garde["pieces"]["Bureau"]["lecteur"], NATIF["lecteur"])
+                self.assertEqual(garde["sorties_100"], [])
+
     def test_aucun_code_transmis_a_un_autre_client_ou_serveur(self):
         attente = dict(STATUT, trust="unpaired", paired_servers="0",
                        pairing_code="123456", pairing_server_id=NATIF["serveur"])

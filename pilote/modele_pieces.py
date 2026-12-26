@@ -367,12 +367,73 @@ def _media(action, texte, zone, zones):
     return action, texte, zone
 
 
-def suite_musicale(intention, zones):
+def _nombre_libre(texte):
+    """Un champ SearchQuery, contrairement à NUMBER, peut conserver les mots."""
+    if re.fullmatch(r"[0-9]{1,3}", texte):
+        return texte
+    mots = texte.replace("-", " ")
+    if mots == "une":
+        return "1"
+    if mots == "cent":
+        return "100"
+    for n in range(100):
+        oral = _sans_accents(_oral(str(n)))
+        if mots == oral:
+            return str(n)
+        if 1 <= n <= 80 and mots == "cent " + oral:
+            return str(100 + n)
+    raise Refus("Précisez un nombre entier.")
+
+
+def _controle_au_lieu(expression, zones, zone=None, lieu="", origine=""):
+    for action in COMMANDES:
+        for phrase in variantes(action, lieu, origine):
+            exemple = _sans_accents(" ".join(phrase.split()))
+            champs = {}
+            if "{" in exemple:
+                avant, reste = exemple.split("{")
+                nom, apres = reste.split("}")
+                if not expression.startswith(avant) or not expression.endswith(apres):
+                    continue
+                nombre = expression[len(avant):len(expression) - len(apres)]
+                champs[nom] = {"value": _nombre_libre(nombre)}
+            elif exemple != expression:
+                continue
+            if zone is not None:
+                champs["zone"] = {"value": zone}
+                return decoder(dict(name=action + "Piece", slots=champs), zones)
+            return decoder(dict(name=action + "Ici", slots=champs), zones)
+
+
+def _controle_libre(expression, zones):
+    """Réutiliser le lexique fermé quand Alexa a rempli le champ musical."""
+    for zone in zones:
+        if _sans_accents(_oral(zone)) in expression:
+            for lieu, origine in _lieux(zone):
+                ordre = _controle_au_lieu(expression, zones, zone, lieu, origine)
+                if ordre:
+                    return ordre
+    ordre = _controle_au_lieu(expression, zones)
+    if ordre:
+        return ordre
+    # Un ordre mal formé ou portant sur une autre sortie ne doit jamais
+    # remplacer la file par une recherche du texte de cet ordre.
+    if re.match(r"^(?:annule|arreter?|stop(?:pe)?|couper?|remets|retablis|monter?|baisser?|"
+                r"reprends|reprendre|continue la musique|relance la musique|"
+                r"augmenter?|diminuer?|regler?|plus fort|moins fort|minuterie|programme un arret|"
+                r"active|desactive|repete|melange|ajouter?|transferer?|deplace|fais passer|"
+                r"mets dans la file|supprime la minuterie)(?: |$)", expression):
+        raise Refus(_INVALIDE)
+    return None
+
+
+def suite_musicale(intention, zones, *, profil=None, piece=None):
     """Interpréter une réponse libre seulement après le choix d'une pièce."""
     if intention.get("name") != "MusiqueIci":
         return decoder(intention, zones)
     expression = _champs(intention, {"recherche"})["recherche"]
     expression = re.sub(r"\s*['’]\s*", "'", expression)
+    expression = re.sub(r" s'il te pla[iî]t$", "", expression, flags=re.I)
     # Certaines réponses au champ libre comprennent aussi le verbe.
     texte = re.sub(r"^(?:je voudrais écouter|je veux écouter|écoute|joue|mets|lance|jouer|mettre|lancer) +",
                    "", expression, flags=re.I)
@@ -384,10 +445,27 @@ def suite_musicale(intention, zones):
         categorie = {"un titre": "Titre", "un artiste": "Artiste", "un album": "Album",
                      "une playlist": "Playlist"}.get(cle, "")
         return dict(action="Choisir", zone=None, valeur=categorie, destination=None)
-    for action in ("Pause", "Reprendre", "Arreter", "Info", "Suivant", "Precedent"):
-        if any(_sans_accents(" ".join(s.split())) == _sans_accents(expression)
-               for s in variantes(action, "", "")):
-            return decoder(dict(name=action + "Ici"), zones)
+    if profil and profil.get("raccourcis_alexa"):
+        from raccourcis_pc import raccourci_dicte
+        raccourci = raccourci_dicte(expression, profil)
+        if raccourci:
+            if raccourci["zone"] != piece:
+                raise Refus("Précisez la pièce associée à ce raccourci.")
+            return raccourci
+    mots = _sans_accents(expression)
+    for zone in zones:
+        if mots in {_sans_accents(re.sub(r"^(?:dans |sur )", "", lieu)) for lieu, _ in _lieux(zone)}:
+            return dict(action="Choisir", zone=zone, valeur="", destination=None)
+    mots = re.sub(r"^(?:tu peux|peux[- ]tu) ", "", mots)
+    mots = {
+        "un peu moins fort": "moins fort", "un peu plus fort": "plus fort",
+        "quelle musique joue": "quel est le titre en cours", "quel est le titre": "quel est ce titre",
+        "suivante": "suivant", "passe a la suivante": "suivant",
+        "precedente": "precedent", "passe a la precedente": "precedent",
+    }.get(mots, mots)
+    controle = _controle_libre(mots, zones)
+    if controle:
+        return controle
     return decoder(dict(name="MusiqueIci", slots={"recherche": {"value": texte}}), zones)
 
 

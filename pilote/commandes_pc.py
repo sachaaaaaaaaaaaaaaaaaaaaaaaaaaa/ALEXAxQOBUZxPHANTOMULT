@@ -21,7 +21,7 @@ def modele_actuel(profil):
                 and profil.get("zones_alexa") and zones_actives(profil))
 
 
-def option(service, profil, zone, operation, valeur="", selection=None):
+def option(service, profil, zone, operation, valeur="", selection=None, *, confirmation_bureau=False):
     """Les actions particulières restent individuelles, y compris depuis le bureau."""
     zones = {p["zone"] for p in resume_pieces(profil)}
     if not isinstance(zone, str) or zone not in zones or not isinstance(operation, str):
@@ -39,7 +39,7 @@ def option(service, profil, zone, operation, valeur="", selection=None):
         return annuler(profil, zone)
     if operation == "Transferer" and isinstance(valeur, str) and valeur in zones:
         priorite_utilisateur(profil, [zone, valeur], operation)
-        return transferer(service, profil, zone, valeur)
+        return transferer(service, profil, zone, valeur, confirmation_bureau=confirmation_bureau)
     raise Refus("Vérifiez la commande et la pièce de destination.")
 
 

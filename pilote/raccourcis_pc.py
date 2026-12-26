@@ -183,6 +183,18 @@ def decrire_raccourcis(profil):
             for r in profil.get("raccourcis", [])]
 
 
+def raccourci_dicte(phrase, profil):
+    """Le dialogue Amazon peut renvoyer une phrase fixe dans le champ musical."""
+    cle = _cle(phrase)
+    publies = [r for r in profil.get("raccourcis_alexa", []) if _cle(r["phrase"]) == cle]
+    if not publies:
+        return None
+    if len(publies) != 1:
+        raise Refus(_ABSENT)
+    # Vérifier à nouveau l'activation, la pièce et le plafond du profil actuel.
+    return decoder_raccourci({"name": nom_intention(publies[0])}, profil)
+
+
 def decoder_raccourci(intention, profil):
     """Une demande signée désigne un raccourci, jamais son lecteur ou ses paramètres."""
     if (not isinstance(intention, dict) or not isinstance(intention.get("name"), str)

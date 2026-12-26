@@ -19,9 +19,53 @@ namespace StudioMaison
                     "Associez votre serveur dans Installation, puis configurez les pièces à commander avec Alexa."),
                     Trou(0,14),Commandes(Bouton("Reprendre l’installation",()=>Etape(0),true,"arrow"))));
             }
-            return P(ReglagesConversation(),Trou(0,16),AssociationsEcho(),Trou(0,10),
+            return P(ReglagesConversation(),Trou(0,16),OptionsFoyer(),Trou(0,16),AssociationsEcho(),Trou(0,10),
                 Commandes(Lien("Commandes Alexa",()=>Aller(7),"mic"),
                     Lien("Raccourcis",()=>Aller(9),"arrow"),Lien("Écoute locale",()=>Aller(10),"pc")));
+        }
+
+        private UIElement OptionsFoyer(){
+            var statut=T("",14,Gris);
+            var relais=Lien("Gérer le relais",()=>Aller(3),"settings");
+            var options=new Dictionary<string,Button>();
+            void Modifier(string nom,string avertissement){
+                if(occupe||!options[nom].IsEnabled)return;
+                string cle_options=etat.Lire("cle_options");
+                bool activer=!etat.Oui(nom);
+                if(activer&&avertissement!=null&&!Confirmer(avertissement))return;
+                if(cle_options!=etat.Lire("cle_options")||!options[nom].IsEnabled){
+                    Afficher("Les réglages ont changé. Vérifiez le foyer et réessayez.",true);
+                    return;
+                }
+                _=ActionLocale("Enregistrement du réglage…",()=>
+                    service.Appel("options_foyer",new {nom,activer,cle_options},25));
+            }
+            UIElement LigneOption(string nom,string titre,string detail,string avertissement=null){
+                var bouton=Bouton(titre,()=>Modifier(nom,avertissement));
+                options.Add(nom,bouton);
+                return Duo(P(T(titre,15,Encre,600),Trou(0,4),T(detail,14,Gris)),bouton);
+            }
+            actualiserVue+=()=>{
+                bool bloque=etat.Oui("relais")||etat.Oui("restauration");
+                bool disponible=etat.Oui("profil")&&etat.Lire("cle_options").Length>0;
+                foreach(var option in options){
+                    InterrupteurConversation(option.Value,etat.Oui(option.Key));
+                    option.Value.IsEnabled=disponible&&!bloque;
+                }
+                relais.Visibility=bloque?Visibility.Visible:Visibility.Collapsed;
+                statut.Text=!disponible?"Actualisez le foyer avant de modifier ces options.":
+                    bloque?"Arrêtez le relais et attendez la restauration de la destination Alexa pour modifier ces options.":
+                    "Chaque changement est enregistré immédiatement sur ce PC.";
+            };
+            return Boite(P(Duo(T("Choix de pièce et transferts",19,Encre,650),relais),Trou(0,5),statut,Filet(),
+                LigneOption("piece_explicite","Exiger le nom de la pièce",
+                    "Nommez la pièce dans la commande ou juste avant. Alexa ne choisira plus la pièce de l’Echo ni la dernière utilisée."),
+                Filet(),LigneOption("remplacer_file_vocal","Remplacer une file en pause ou au repos par la voix",
+                    "Sans cette autorisation, utilisez le lecteur Windows pour confirmer le remplacement d’une file non vide.",
+                    "Autoriser Alexa à remplacer sans confirmation les titres d’une pièce en pause ou au repos lors d’un transfert ?"),
+                Filet(),LigneOption("transfert_en_cours","Remplacer une lecture en cours",
+                    "Un transfert pourra interrompre une autre pièce. Windows demandera confirmation à chaque fois. Alexa exécutera directement le transfert.",
+                    "Autoriser les transferts vers une pièce qui joue déjà ? La musique y sera interrompue et sa file remplacée, même sur une demande vocale sans confirmation.")));
         }
 
         private static void SelectionConversation(Button bouton,bool actif){
@@ -236,6 +280,7 @@ namespace StudioMaison
                     expiree?"Détection expirée ou plusieurs appareils détectés. Relancez la détection sur un seul Echo.":
                     zones.Length==0?"Synchronisez d’abord une ou plusieurs pièces avec Alexa.":
                     !actif?"Démarrez le relais et attendez la connexion à Alexa avant la détection.":
+                    etat.Oui("piece_explicite")?"Le nom de la pièce est obligatoire, même sur un Echo associé.":
                     "Sans pièce précisée, un Echo associé commande sa pièce. Le nom que vous prononcez reste prioritaire.";
                 info.Foreground=B(attente||trouve?Vert:expiree?"#874416":Gris);
                 Verifier();

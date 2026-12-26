@@ -1,8 +1,8 @@
 # Commander Qobuz depuis la console Alexa
 
-**Avec [Studio Maison 1.5 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
+**Avec [Studio Maison 1.6 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
 
-**Après la mise à jour**, arrêtez le relais, [synchronisez la sélection](BUREAU.md#commandes-alexa) et testez les phrases avant de le relancer. Cette étape active le dialogue en deux temps même si les pièces et les raccourcis sont inchangés. Un modèle 1.3 ou 1.4 antérieur conserve ses anciennes commandes, mais peut interpréter un nom de pièce seul comme un arrêt.
+**Après la [mise à jour vers la 1.6](BUREAU.md#mise-à-jour)**, arrêtez le relais et [synchronisez la sélection](BUREAU.md#commandes-alexa), même si les pièces et les raccourcis sont inchangés. Le modèle précédent pouvait interpréter un nom de pièce seul comme un arrêt. Dans **Tester les phrases**, vérifiez que le nom de chaque pièce est maintenant reconnu comme un choix de pièce. Relancez le relais pour les essais dans le simulateur Amazon.
 
 | Choix dans l’EXE | Fonctionnement du relais |
 | --- | --- |
@@ -60,11 +60,13 @@ Si **Enchaîner les commandes** est désactivé, la conversation se termine apr�
 
 ## Parler à Studio Maison
 
-**Pour parler en deux temps**, ouvrez Studio Maison et dites seulement « Bureau ». Attendez « Bureau. Que voulez-vous écouter ? » puis répondez « Charles Aznavour », « Joue La Bohème » ou « L’album La Bohème ». Pour préciser la catégorie en plusieurs étapes, dites « L’artiste », attendez la question et donnez son nom. « Annule » abandonne le choix. Une phrase complète avec sa pièce fonctionne toujours.
+**Pour parler en deux temps**, ouvrez Studio Maison et dites le nom d’une pièce synchronisée, par exemple « Bureau ». Attendez « Bureau. Que voulez-vous écouter ? » puis répondez « Charles Aznavour », « Joue La Bohème » ou « L’album La Bohème ». Pour préciser la catégorie en plusieurs étapes, dites « L’artiste », attendez la question et donnez son nom. « Annule » abandonne le choix. Une phrase complète avec sa pièce fonctionne toujours.
 
-Le choix ne déclenche ni arrêt ni nouvelle lecture. Il est réservé à la prochaine réponse de cette session sur le même Echo. Il expire à la fermeture du dialogue ou au plus tard après 45 secondes sans réponse. Alexa contrôle sa durée d’écoute, qui peut être plus courte. Si l’anneau s’éteint, rouvrez la skill et redonnez la pièce. Le réglage de baisse temporaire du son à l’ouverture reste indépendant.
+Le choix ne déclenche ni arrêt ni nouvelle lecture. Il vaut pour la prochaine réponse de cette session sur le même Echo. Par exemple, « coupe le son » et « baisse le volume » commandent le lecteur choisi sans lancer de recherche Qobuz. Le réglage de baisse temporaire du son à l’ouverture reste indépendant.
 
-**Si le démarrage de la musique prend du temps**, Alexa peut dire « Demande de lecture envoyée. Je n’ai pas encore la confirmation. » Attendez une quinzaine de secondes et vérifiez la pièce avant de répéter. Le relais n’envoie cet avis qu’après l’envoi de la commande de lecture individuelle à Music Assistant. Il poursuit alors l’attente de la réponse du serveur. Il ne rejoue pas la commande et ne prononce pas de deuxième réponse.
+Le choix expire à la fermeture du dialogue ou au plus tard après 45 secondes. Si une réponse sans pièce arrive trop tard dans la même session, le relais redemande la pièce. Alexa peut cesser d’écouter plus tôt. Si l’anneau s’éteint, rouvrez la skill et redonnez la pièce.
+
+**Si le démarrage de la musique prend du temps**, Alexa peut dire « Demande de lecture envoyée. Patientez, je n’ai pas encore la confirmation. » La session se ferme, même si vous avez activé l’enchaînement. Attendez une quinzaine de secondes et vérifiez le lecteur avant de rouvrir la skill. Le relais n’émet cet avis qu’après avoir envoyé une commande de lecture individuelle à Music Assistant. Il attend la réponse du serveur sans renvoyer la commande ni prononcer de deuxième réponse.
 
 Seul le dernier incident ou appel lent de recherche ou de lecture suivi par ce mécanisme est conservé sur le PC, dans `%LOCALAPPDATA%\StudioMaison\Alexa\pc\delai-lecture.json`. Il contient l’opération générique, l’étape, la durée et le résultat. Aucun nom de pièce, titre, texte dicté ou identifiant n’y figure.
 
@@ -79,7 +81,7 @@ Seul le dernier incident ou appel lent de recherche ou de lecture suivi par ce m
 - **Routine personnelle.** Dans **Raccourcis → Préparer une routine**, choisissez un raccourci synchronisé. Sur le téléphone, vérifiez les routines existantes avant d’enregistrer le déclencheur et l’action personnalisée. [Confirmez ensuite le test sur le PC](BUREAU.md#routines-personnelles). L’EXE ne peut pas consulter les routines du compte.
 - **Script Home Assistant.** Ouvrez [**Alexa Smart Home**](BUREAU.md#alexa-smart-home). Après association, sélectionnez les scripts dans l’aperçu puis confirmez **Synchroniser la sélection**. Dans **Liaison Alexa**, suivez les [étapes Nabu Casa](https://support.nabucasa.com/hc/en-us/articles/25619363899677-Configuring-Amazon-Alexa-to-work-with-Home-Assistant) pour exposer uniquement les scripts choisis et lier la skill **Home Assistant Smart Home** à Amazon. Un abonnement peut être nécessaire. Vérifiez la découverte sur le téléphone. Si le script porte ce nom, essayez « Alexa, active Pause musique salon ».
 
-Les scripts correspondent à des actions prédéfinies. Le relais 1.5 doit rester actif pour recevoir leurs événements. Pour rechercher librement un titre ou demander le morceau en cours, ouvrez la skill Studio Maison. Après avoir modifié les pièces ou raccourcis, vérifiez séparément le modèle vocal, les scripts Home Assistant et les routines du téléphone.
+Les scripts correspondent à des actions prédéfinies. Le relais doit rester actif pour recevoir leurs événements. Pour rechercher librement un titre ou demander le morceau en cours, ouvrez la skill Studio Maison. Après avoir modifié les pièces ou raccourcis, vérifiez séparément le modèle vocal, les scripts Home Assistant et les routines du téléphone.
 
 ## Pendant une interaction
 
@@ -105,16 +107,24 @@ Ouvrez **Commandes Alexa → Voir les exemples** pour retrouver les phrases du f
 | « Ajoute au salon le titre Get Lucky » | Ajout du titre à la file sans remplacer la lecture. |
 | « Ajoute ce titre aux favoris au salon » | Ajout du titre courant aux favoris de Music Assistant. Selon vos réglages, cette action peut aussi modifier votre bibliothèque Qobuz. |
 | « Arrête la musique dans dix minutes au salon » ou « annule la minuterie au salon » | Programmation ou annulation d’un arrêt pour cette pièce. |
-| « Transfère la musique du salon vers la cuisine » | La file Qobuz du salon remplace celle de la cuisine. Le salon se tait. |
+| « Transfère la musique du salon vers la cuisine » | La file Qobuz passe en cuisine et le salon se tait. Par défaut, laissez le lecteur de la cuisine au repos avec une file vide. |
 | « Joue partout le titre Get Lucky » | Diffusion dans toutes les pièces vocales, indépendamment des cases sélectionnées dans le lecteur de l’EXE. |
 
-**Pièce implicite.** La pièce nommée dans la demande est prioritaire. Sans nom de pièce, « titre suivant » utilise la pièce de l’Echo associé. Depuis un Echo non associé, le relais reprend la dernière pièce vocale commandée avec succès ou la seule pièce vocale disponible. Après un transfert, la pièce mémorisée est celle d’arrivée. Une demande collective ne change pas cette mémoire. En cas de doute, nommez la pièce.
+**Pièce implicite.** La pièce nommée dans la demande est prioritaire. Par défaut, sans pièce nommée ni choix en attente, « titre suivant » utilise la pièce de l’Echo associé. Depuis un Echo non associé, le relais reprend la dernière pièce vocale commandée avec succès ou la seule pièce vocale disponible. Après un transfert, la pièce mémorisée est celle d’arrivée. Une demande collective ne change pas cette mémoire.
+
+**Choix de pièce et transferts.** Pour modifier ces réglages, arrêtez le relais dans **Réglages** et attendez la restauration de la destination Alexa. Ouvrez [**Conversation**](BUREAU.md#conversation) → **Choix de pièce et transferts**. Les trois options suivantes sont désactivées par défaut. Chaque changement est enregistré immédiatement sur ce PC. Redémarrez ensuite le relais.
+
+| Option | Effet si vous l’activez |
+| --- | --- |
+| **Exiger le nom de la pièce** | Nommez la pièce dans la demande ou juste avant. Le relais ne choisit plus automatiquement celle de l’Echo ni la dernière utilisée. Les raccourcis conservent leur destination enregistrée. |
+| **Remplacer une file en pause ou au repos par la voix** | Un transfert vocal peut remplacer sans confirmation les titres déjà présents dans une pièce en pause ou au repos. Vous pouvez laisser cette option désactivée et confirmer ponctuellement le transfert dans **Lecteur Qobuz**. |
+| **Remplacer une lecture en cours** | Un transfert peut interrompre une autre pièce et y remplacer la file, indépendamment de l’option précédente. Alexa exécute la demande directement. Le lecteur Windows demande toujours confirmation. |
 
 **File Qobuz.** Pour ajouter un titre, changer l’ordre ou répéter la lecture, utilisez une file classique composée de titres vérifiables de l’instance Qobuz associée. Quittez le mode dynamique de Music Assistant. Une file mixte peut bloquer la commande.
 
 **Minuterie.** Demandez de 1 à 180 minutes pendant la lecture de Qobuz. Laissez le PC allumé et le relais automatique en marche. À l’échéance, le relais revérifie le lecteur et la provenance de la file. Un changement de source, de pièce ou un arrêt du PC peut empêcher l’arrêt programmé. La minuterie de lecture ne limite pas la durée de la connexion Alexa.
 
-**Transfert.** Les deux lecteurs doivent être distincts, allumés, indépendants et sous leurs plafonds. Le départ doit lire une file de titres Qobuz vérifiables. Le transfert natif de Music Assistant remplace l’ancienne file de destination au repos ou en pause. Dans un profil local où `transfert_en_cours` vaut `true`, la demande explicite de transfert remplace aussi une lecture en cours. La commande ne vide aucune file au préalable. Évitez les commandes simultanées depuis un autre appareil. Contrôlez les deux lecteurs avant de répéter une demande dont le résultat est incertain.
+**Transfert.** Les deux lecteurs doivent être distincts, allumés, indépendants et sous leurs plafonds. Le départ doit lire une file de titres Qobuz vérifiables. Pour un premier essai, utilisez une destination au repos avec une file vide. Conservez les titres que vous souhaitez garder avant d’autoriser un remplacement. Évitez les commandes simultanées depuis un autre appareil. Contrôlez les deux lecteurs avant de répéter une demande dont le résultat est incertain.
 
 **Diffusion simultanée.** « Partout » désigne toutes les pièces vocales, même si une seule est configurée. Pour plusieurs pièces, le relais utilise le groupe permanent compatible correspondant exactement à ces pièces, ou démarre des lectures indépendantes en l’absence de groupe. Les appareils et le compte Qobuz peuvent limiter la diffusion ou la synchronisation. Le lecteur Windows permet de sélectionner un sous-ensemble à la demande. Réglez le volume pièce par pièce. Consultez le [guide de diffusion](BUREAU.md#diffusion-dans-plusieurs-pièces) pour préparer un groupe à membres fixes.
 

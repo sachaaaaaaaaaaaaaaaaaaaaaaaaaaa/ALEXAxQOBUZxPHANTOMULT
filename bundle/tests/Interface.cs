@@ -66,7 +66,7 @@ namespace StudioMaison
             }
             string piece=args.Lire("piece");
             if(piece!="Cuisine"&&piece!="Bureau")piece="Salon";
-            var e = new Etat{{"ok",true},{"demarrage",Profil},{"profil",Profil},{"natif",Profil},{"serveur",Profil},
+            var e = new Etat{{"ok",true},{"demarrage",Profil},{"profil",Profil},{"cle_options","fictive"},{"natif",Profil},{"serveur",Profil},
                 {"smart_home",smart},{"alexa_desactivee",false},
                 {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
                 {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:piece=="Bureau"?4:7},
@@ -200,13 +200,15 @@ namespace StudioMaison
                 Aller(12);capture("smart-home");
                 if(!services.Appels.Contains("smart_apercu"))throw new Exception("Aperçu des scripts absent");
                 Cliquer("Liaison Alexa");capture("liaison-alexa");Cliquer("Accès");capture("acces-smart-home");
-                Aller(8);capture("conversation");
+                Aller(8);capture("conversation");defilement.ScrollToVerticalOffset(500);capture("options-foyer");
                 if(modificationsConversation)throw new Exception("Le chargement modifie la conversation.");
                 Aller(10);capture("ecoute-locale");
                 if(services.Appels.Contains("reveil_local")||Elements<Button>(this).Any(b=>
                     AutomationProperties.GetName(b)=="Activer le micro"&&b.IsEnabled))
                     throw new Exception("Activation du microphone sans accord.");
-                Width=930;Height=670;Aller(0);capture("compact");
+                Aller(13);capture("mises-a-jour");
+                if(vue!=13||operationMaj!=null||MiseAJourDisponible)throw new Exception("État initial des mises à jour incorrect");
+                Width=930;Height=670;Aller(13);capture("mises-a-jour-compact");Aller(0);capture("compact");
                 Aller(11);capture("gestion-compact");Aller(12);capture("smart-compact");
                 Aller(8);capture("conversation-compact");Aller(9);capture("raccourcis-compact");Aller(10);capture("ecoute-compact");
                 Aller(5);capture("pieces-compact");Aller(6);capture("tunnel-compact");
@@ -214,9 +216,47 @@ namespace StudioMaison
             Close();
         }
     }
+    internal static partial class Relance
+    {
+        private class ServiceMaj : Services {
+            internal bool actif=true,lecture,restauration;
+            internal int arrets;
+            internal ServiceMaj():base(@"C:\Fictif"){}
+            internal override Task<Etat> Appel(string action,object data=null,int attente=20,bool alexa=false){
+                if(action=="arreter"){arrets++;actif=false;}
+                else if(action!="etat")throw new Exception("Demande inattendue pendant la mise à jour");
+                return Task.FromResult(new Etat{{"ok",true},{"relais",actif},{"restauration",restauration},
+                    {"lecteur",true},{"piece","Bureau"},{"lecture",lecture?"playing":"idle"},
+                    {"pieces",new[]{new Etat{{"zone","Bureau"},{"cle","pc"}}}}});
+            }
+        }
+        internal static void Tests() {
+            if(Attendre(Array.Empty<string>())||Attendre(new[]{"--smart-home"}))throw new Exception();
+            foreach(string chemin in new[]{"autre", "..", @"..\chemin", Guid.NewGuid().ToString("D")}) {
+                try {Copie(chemin);throw new Exception("Dossier d’installation non contrôlé");}
+                catch(InvalidDataException){}
+            }
+            var s=new ServiceMaj();
+            foreach(string exe in new[]{"python.exe","pythonw.exe"}){
+                string chemin=s.Chemin(@"runtime\python\"+exe);
+                string commande=chemin+" -B "+Services.Q(s.Chemin(@"pilote\alexa_pc.py"))+" --automatique";
+                if(!Correspond(chemin,commande,s.Racine)||Correspond(chemin,commande+" --requete",s.Racine)||
+                   Correspond(chemin,commande,@"C:\Deuxieme"))throw new Exception("Mauvaise identification du relais");
+            }
+            bool Stop(bool ici)=>ArreterSiActif(s,_=>ici).GetAwaiter().GetResult();
+            void Refus(bool ici) {
+                try {Stop(ici);throw new Exception("Mise à jour non bloquée");}
+                catch(InvalidOperationException){}
+            }
+            Refus(false);s.lecture=true;Refus(true);s.lecture=false;s.restauration=true;Refus(true);s.restauration=false;
+            if(s.arrets!=0||!Stop(true)||Stop(true)||s.arrets!=1)throw new Exception("Arrêt incorrect pendant une mise à jour.");
+        }
+    }
     internal static class TestInterface {
         [STAThread] public static int Main(string[] args){
             try {
+                TestsDistribution.Verifier();
+                Relance.Tests();
                 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 app.Resources.MergedDictionaries.Add(Program.Styles());
                 var preparation=new Installation(false){ShowInTaskbar=false,ShowActivated=false,

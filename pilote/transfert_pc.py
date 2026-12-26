@@ -100,7 +100,7 @@ def _lecture(service, lecteur, qobuz):
     return file["items"], index, _piste(file.get("current_item"), lecteur, qobuz)
 
 
-def transferer(service, profil, source, destination):
+def transferer(service, profil, source, destination, *, confirmation_bureau=False):
     """Un seul transfert natif MA, sans arrêt séparé ni nouvelle lecture en cas d’erreur."""
     if not isinstance(source, str) or not isinstance(destination, str) or source == destination:
         raise Refus("Choisissez deux pièces distinctes du foyer.")
@@ -113,6 +113,11 @@ def transferer(service, profil, source, destination):
         raise Refus(_CONTENU)
     etat_cible = _lecteurs(service, profil, depart, arrivee)
     precedente = _destination(service, cible, etat_cible)
+    # La lecture active exige toujours l’autorisation propre à cet état dans _lecteurs.
+    # Seul le bureau peut confirmer ponctuellement le remplacement d’une file inactive.
+    if (etat_cible != "playing" and precedente[1] > 0 and confirmation_bureau is not True
+            and profil.get("remplacer_file_vocal") is not True):
+        raise Refus("La destination contient déjà des titres. Confirmez le transfert dans le lecteur Windows.")
     lecture = _lecture(service, origine, qobuz)
     nombre, index, courant = lecture
     # MA déplace la file intégrale, y compris les titres déjà joués.

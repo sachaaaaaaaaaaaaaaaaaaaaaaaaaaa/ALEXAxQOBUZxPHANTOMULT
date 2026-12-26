@@ -66,7 +66,8 @@ SOURCES = {
              "multiroom.png", "commandes-alexa.png", "import-ha.png",
              "test-vocal.png", "options-lecture.png", "conversation.png",
              "raccourcis.png", "ecoute-locale.png", "installation-alexa.png",
-             "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png"),
+             "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png",
+             "options-foyer.png", "mises-a-jour.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

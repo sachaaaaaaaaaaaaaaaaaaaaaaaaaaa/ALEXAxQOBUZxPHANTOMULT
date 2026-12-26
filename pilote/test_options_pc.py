@@ -177,6 +177,32 @@ class Options(unittest.TestCase):
                                           for m in (True, False)])
         self.assertTrue(self.son.called)
 
+    def test_sourdine_du_protocole_sendspin_appaire_et_unique(self):
+        client = self.profil["natif"]["client"]
+        sortie = dict(output_protocol_id=client, protocol_domain="sendspin", available=True)
+        self.joueur.update(active_output_protocol=client, output_protocols=[sortie],
+                           volume_control=client, mute_control=client)
+        self.assertIn("coupé", self.appliquer("Muet"))
+        self.assertIn("désactivée", self.appliquer("Son"))
+        self.assertEqual(self.ecritures, [call("players/cmd/volume_mute", player_id=PC, muted=m)
+                                          for m in (True, False)])
+        self.joueur.update(mute_control="fake")
+        self.assertIn("zéro", self.appliquer("Muet"))
+        self.assertEqual(self.ecritures[-1], call("players/cmd/volume_set", player_id=PC, volume_level=0))
+        with self.assertRaises(Refus):
+            self.appliquer("Son")
+
+    def test_sourdine_par_identifiant_refuse_un_protocole_inactif_ou_ambigu(self):
+        client = self.profil["natif"]["client"]
+        sortie = dict(output_protocol_id=client, protocol_domain="sendspin", available=True)
+        for actif, sorties in (("native", [sortie]), (client, [sortie, sortie]), ("autre", [sortie])):
+            self.joueur.update(active_output_protocol=actif, output_protocols=sorties,
+                               volume_control=client, mute_control=client)
+            for action in ("Muet", "Son"):
+                with self.subTest(actif=actif, action=action), self.assertRaises(Refus):
+                    self.appliquer(action)
+        self.assertFalse(self.ecritures)
+
     def test_volume_eleve_accepte_coupure_refuse_retablissement(self):
         self.joueur.update(volume_level=44)
         self.appliquer("Muet")

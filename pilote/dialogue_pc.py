@@ -16,6 +16,7 @@ _ERREURS = (Refus, ErreurPC, OSError, TypeError, KeyError, ValueError, Attribute
 _DUREE = 90
 _DUREE_PIECE = 45
 _MAX_ATTENTES = 16
+CHOIX_EXPIRE = (None, None)
 _CATEGORIES = (None, "Titre", "Artiste", "Album", "Playlist")
 _APPAREIL = re.compile("[a-f0-9]{64}")
 _CHANGE = "Le foyer ou ses pièces ont changé. Actualisez le tableau de bord."
@@ -116,10 +117,12 @@ def _cle_tour(profil, session, appareil):
 
 def _attentes_piece(etat, maintenant):
     attentes = etat.get("attentes_piece", {})
-    for cle, choix in list(attentes.items()):
+    for cle, choix in attentes.items():
         debut = choix.get("debut") if isinstance(choix, dict) else None
         if type(debut) not in (int, float) or not 0 <= maintenant - debut < _DUREE_PIECE:
-            del attentes[cle]
+            # Oublier la pièce, mais distinguer la réponse tardive d'un ordre
+            # ordinaire, même si une autre session fait ce ménage en premier.
+            attentes[cle] = {}
     return attentes
 
 
@@ -157,6 +160,8 @@ def prendre_piece(profil, session, appareil):
             etat.pop("attentes_piece", None)
     if choix is None:
         return None
+    if not choix:
+        return CHOIX_EXPIRE
     zone, categorie = choix.get("zone"), choix.get("categorie")
     if "categorie" not in choix or choix.get("preuve") != _preuve_piece(profil, zone, categorie):
         raise Refus(_CHANGE)

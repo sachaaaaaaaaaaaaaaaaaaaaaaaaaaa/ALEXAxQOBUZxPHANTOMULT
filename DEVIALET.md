@@ -2,7 +2,7 @@
 
 **À réaliser sur place.** Choisissez un morceau Qobuz que vous connaissez et gardez-le comme référence dans Music Assistant (MA). Une réponse d’Alexa, le bilan de l’application ou un compteur qui avance ne suffisent pas à valider le son.
 
-Dans Studio Maison 1.5, **Audio → Détecter** liste les sorties Windows et [**Pièces**](BUREAU.md#enceintes-du-foyer) recense les lecteurs du serveur MA associé. Le salon et la cuisine sont ici deux exemples de pièces. Le fabricant, le protocole et les informations fournies par MA déterminent si une enceinte est utilisable. La compatibilité des Phantom Ultimate reste à confirmer par les essais ci-dessous.
+Dans Studio Maison 1.6, **Audio → Détecter** liste les sorties Windows et [**Pièces**](BUREAU.md#enceintes-du-foyer) recense les lecteurs du serveur MA associé. Le salon et la cuisine sont ici deux exemples de pièces. Le fabricant, le protocole et les informations fournies par MA déterminent si une enceinte est utilisable. La compatibilité des Phantom Ultimate reste à confirmer par les essais ci-dessous.
 
 ## Préparer les deux pièces
 
@@ -24,7 +24,7 @@ Si une pièce inattendue joue, si le niveau augmente brusquement ou si le volume
 ## Affecter les enceintes dans Studio Maison
 
 1. Après l’association du serveur, arrêtez le relais dans **Réglages** s’il fonctionne. Ouvrez **Pièces**. La liste des lecteurs se renouvelle toutes les 15 secondes. Utilisez **Actualiser les lecteurs** pour relancer la recherche immédiatement. En cas d’indisponibilité, vérifiez dans MA le protocole, l’appairage et le contrôle du volume.
-2. Créez les pièces avec **Ajouter une pièce** ou [reprenez leurs noms dans Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Choisissez la paire 108 dB au **Salon** et la 98 dB en **Cuisine**. Réglez séparément les [plafonds](BUREAU.md#réglages-disponibles), puis cliquez sur **Enregistrer les pièces**. Le plafond proposé est de 5 % par pièce, réglable de 1 à 15 % sur une enceinte réseau. L’enregistrement ne baisse pas le volume en cours.
+2. Créez les pièces avec **Ajouter une pièce** ou [reprenez leurs noms dans Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Choisissez la paire 108 dB au **Salon** et la 98 dB en **Cuisine**. Réglez séparément les [plafonds](BUREAU.md#réglages-disponibles), puis cliquez sur **Enregistrer les pièces**. Le plafond initial est de 5 % par pièce. Sans autorisation supplémentaire du profil local, le maximum est de 15 % sur une enceinte réseau et de 5 % sur le PC. L’enregistrement ne baisse pas le volume en cours.
 3. Sélectionnez les deux pièces dans [**Commandes Alexa**](BUREAU.md#commandes-alexa) et confirmez la synchronisation, même pour des pièces existantes, afin d’activer le dialogue en deux temps. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Vérifiez les écarts avant de relancer le relais et d’effectuer les [vérifications finales](BUREAU.md#vérifications-finales). Dans **Lecteur Qobuz**, essayez chaque pièce séparément. Vérifiez que l’autre pièce reste silencieuse.
 4. Depuis la [console Alexa](ALEXA-PC.md), ouvrez la skill puis essayez « Joue au salon le titre Get Lucky de Daft Punk ». Arrêtez la lecture au salon avant de tester « Joue dans la cuisine le titre Get Lucky de Daft Punk ». Répétez ensuite au microphone de l’Echo et notez séparément les résultats.
 
@@ -33,11 +33,13 @@ Si une pièce inattendue joue, si le niveau augmente brusquement ou si le volume
 1. Avec une seule pièce sélectionnée et à faible volume, essayez la sourdine dans [**Options de lecture**](BUREAU.md#commandes-de-lecture). Vérifiez que le son se coupe et que le compteur avance. Avant de rétablir le son, revérifiez le niveau dans MA et Devialet. Si le lecteur a ramené le volume à zéro, demandez un faible volume précis.
 2. Lancez une file de plusieurs titres Qobuz. Vérifiez le titre annoncé, l’ajout d’un morceau à la file et le maintien de la lecture en cours. Essayez la lecture aléatoire et les deux modes de répétition, puis désactivez-les. Un ajout aux favoris dans MA peut aussi modifier la bibliothèque Qobuz. Choisissez un titre que vous souhaitez conserver.
 3. Avec le relais automatique actif, demandez « arrête la musique au salon dans une minute ». Vérifiez l’arrêt sur place. Recommencez en annulant la minuterie avant son échéance et vérifiez que la lecture se poursuit. Ne comptez pas sur la minuterie en cas de veille, de changement de source ou d’arrêt du PC.
-4. Depuis un Echo non associé, après une commande réussie dans une seule pièce, rouvrez la skill et essayez « titre suivant » sans nommer la pièce. Notez le lecteur qui réagit. Au moindre doute, nommez la pièce et revenez au test écrit.
+4. Depuis un Echo non associé, après une commande réussie dans une seule pièce, rouvrez la skill et essayez « titre suivant » sans nommer la pièce. Avec **Exiger le nom de la pièce**, vérifiez qu’Alexa redemande le lieu. Sinon, notez le lecteur qui réagit. Au moindre doute, nommez la pièce et revenez au test écrit.
 
 ## Vérifier les interactions avec les Echo
 
-Utilisez un lecteur individuel par pièce et commencez à très faible volume. Désactivez d’abord **Écoute locale** et laissez la musique sur **Inchangé** dans **Conversation**. Testez chaque option séparément.
+Utilisez un lecteur individuel par pièce et commencez à très faible volume. Désactivez d’abord **Écoute locale** et laissez la musique sur **Inchangé** dans **Conversation**. Pour les essais sans nom de pièce, vérifiez que **Exiger le nom de la pièce** est désactivé. Testez chaque option séparément.
+
+Vérifiez d’abord le [dialogue en deux temps](ALEXA-PC.md#parler-à-studio-maison) dans le simulateur, puis sur l’Echo. Ouvrez Studio Maison et dites « Salon ». Vérifiez que la lecture se poursuit et qu’Alexa demande quoi écouter. Répondez « Annule ». Recommencez en répondant « baisse le volume » et vérifiez que seule la bonne pièce réagit et que sa file ne change pas. Si Alexa a cessé d’écouter, rouvrez la skill et nommez la pièce à nouveau.
 
 1. [Associez un Echo](BUREAU.md#associer-un-echo) au salon. Sur cet Echo, dites « Alexa, Studio Maison » puis « quel est le titre en cours ». Vérifiez que la réponse concerne le salon, même après une commande en cuisine. Nommez ensuite la cuisine explicitement pour vérifier qu’elle reste accessible.
 2. Activez **Enchaîner les commandes** et enregistrez. Ouvrez la skill puis demandez le titre en cours et « titre suivant » pendant qu’Alexa écoute encore. Après expiration du dialogue, rouvrez la skill avant la commande suivante.
@@ -51,10 +53,11 @@ Revenez aux réglages souhaités pour le foyer. Pour les essais de transfert, la
 
 ## Transférer la file avec Studio Maison
 
-1. Préparez deux lecteurs allumés, indépendants et sous leurs plafonds. Placez dans la cuisine une file de test qui peut être remplacée. Laissez-la au repos ou en pause. Si le profil autorise le remplacement en cours de lecture, vérifiez aussi ce cas séparément.
-2. Lancez un album Qobuz au salon. Notez le titre, la position et la piste suivante. Dans **Lecteur Qobuz**, sélectionnez uniquement le salon et utilisez **Options de lecture** pour transférer la file vers la cuisine. Évitez les commandes simultanées depuis d’autres appareils.
+1. Préparez deux lecteurs allumés, indépendants et sous leurs plafonds. Pour le premier essai, laissez le lecteur de la cuisine au repos avec une file vide. Conservez les titres à garder avant tout remplacement.
+2. Lancez un album Qobuz au salon. Notez le titre, la position et la piste suivante. Dans **Lecteur Qobuz**, sélectionnez uniquement le salon et utilisez **Options de lecture** pour transférer la file vers la cuisine. Vérifiez la destination avant de confirmer. Évitez les commandes simultanées depuis d’autres appareils.
 3. Vérifiez que le salon se tait et que la cuisine reprend la bonne file à son propre niveau. Notez toute interruption ou reprise au début. Si le résultat est incertain, contrôlez d’abord les deux lecteurs dans MA.
-4. Essayez le retour à la voix dans la console, puis séparément avec l’Echo. Pour revenir au salon, dites « transfère la musique de la cuisine vers le salon ». Ce transfert déplace la file de la pièce de départ. La diffusion simultanée se teste séparément.
+4. Vérifiez que le salon est au repos et que sa file est vide. Essayez le retour à la voix dans la console, puis séparément avec l’Echo. Dites « transfère la musique de la cuisine vers le salon ». Ce transfert déplace la file de la pièce de départ. La diffusion simultanée se teste séparément.
+5. Pour vérifier les [autorisations de transfert](ALEXA-PC.md#commandes-de-lecture), utilisez uniquement des files de test que vous acceptez de remplacer. Par défaut, Alexa doit refuser le remplacement d’une file non vide au repos ou en pause. Le lecteur Windows peut le faire après confirmation. Si la destination joue déjà, les deux doivent refuser le transfert. Testez séparément les autorisations choisies dans **Conversation → Choix de pièce et transferts**. Quand le remplacement est autorisé, Alexa ne demande pas de confirmation supplémentaire.
 
 ## Vérifier la diffusion simultanée
 

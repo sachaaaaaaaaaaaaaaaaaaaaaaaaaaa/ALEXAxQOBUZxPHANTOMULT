@@ -54,8 +54,8 @@ class Transfert(unittest.TestCase):
         if self.erreur:
             raise self.erreur
 
-    def lancer(self):
-        return transferer(self.service, self.profil, "Séjour", "Bureau")
+    def lancer(self, **options):
+        return transferer(self.service, self.profil, "Séjour", "Bureau", **options)
 
     def refuser(self):
         with self.assertRaises(Refus):
@@ -85,6 +85,11 @@ class Transfert(unittest.TestCase):
             with self.subTest(etat=etat, active=active):
                 self.initialiser(ACTIF, DEUX)
                 self.ancienne_file(etat, active)
+                self.refuser()
+                for valeur in (False, 1, "true"):
+                    self.profil["remplacer_file_vocal"] = valeur
+                    self.refuser()
+                self.profil["remplacer_file_vocal"] = True
                 avant = deepcopy((self.source, self.items))
                 self.lancer()
                 self.assertEqual((self.source, self.items), avant)
@@ -93,13 +98,32 @@ class Transfert(unittest.TestCase):
 
     def test_remplacement_d_une_file_jamais_demarree(self):
         self.destination["items"] = 1
-        self.lancer()
+        self.refuser()
+        self.lancer(confirmation_bureau=True)
         self.assertEqual(self.ordres, [call("player_queues/transfer",
             source_queue_id=self.origine, target_queue_id=self.cible)])
+
+    def test_confirmation_du_bureau_uniquement_pour_cet_ordre(self):
+        self.ancienne_file("paused")
+        # L’autorisation visant une lecture en cours ne vaut pas pour une file en pause.
+        self.profil["transfert_en_cours"] = True
+        self.refuser()
+        for valeur in (False, "true", 1):
+            with self.assertRaises(Refus):
+                self.lancer(confirmation_bureau=valeur)
+        self.lancer(confirmation_bureau=True)
+        with self.assertRaises(Refus):
+            self.lancer()
+        self.assertEqual(len(self.ordres), 1)
 
     def test_destination_en_lecture_exige_une_autorisation_locale_explicite(self):
         self.ancienne_file("playing")
         self.refuser()
+        self.profil["remplacer_file_vocal"] = True
+        with self.assertRaises(Refus):
+            self.lancer(confirmation_bureau=True)
+        self.refuser()
+        del self.profil["remplacer_file_vocal"]
         for valeur in (False, 1, "true"):
             with self.subTest(valeur=valeur):
                 self.profil["transfert_en_cours"] = valeur
@@ -129,6 +153,7 @@ class Transfert(unittest.TestCase):
                            dict(state="paused" if etat == "idle" else "idle")):
                 with self.subTest(etat=etat, champs=champs):
                     self.initialiser()
+                    self.profil["remplacer_file_vocal"] = True
                     self.ancienne_file(etat)
                     self.destination.update(champs)
                     self.refuser()
@@ -136,10 +161,12 @@ class Transfert(unittest.TestCase):
                 for champs in (dict(queue_id="autre"), dict(queue_item_id=""), dict(queue_item_id=None)):
                     with self.subTest(etat=etat, piste=piste, champs=champs):
                         self.initialiser()
+                        self.profil["remplacer_file_vocal"] = True
                         self.ancienne_file(etat)
                         self.destination[piste].update(champs)
                         self.refuser()
             self.initialiser()
+            self.profil["remplacer_file_vocal"] = True
             self.ancienne_file(etat)
             self.joueurs[1]["announcement_in_progress"] = True
             self.refuser()
@@ -148,6 +175,7 @@ class Transfert(unittest.TestCase):
         for piste in ("current_item", "next_item"):
             with self.subTest(piste=piste):
                 self.initialiser()
+                self.profil["remplacer_file_vocal"] = True
                 self.ancienne_file("paused")
                 self.apres_lot = lambda piste=piste: self.destination[piste].update(queue_item_id="autre-titre")
                 self.refuser()
@@ -156,6 +184,7 @@ class Transfert(unittest.TestCase):
 
     def test_aller_retour_entre_le_pc_et_une_enceinte_avec_ancienne_file(self):
         self.initialiser(ACTIF, DEUX)
+        self.profil["remplacer_file_vocal"] = True
         self.ancienne_file("paused")
         self.lancer()
         aller = call("player_queues/transfer", source_queue_id=self.origine, target_queue_id=self.cible)

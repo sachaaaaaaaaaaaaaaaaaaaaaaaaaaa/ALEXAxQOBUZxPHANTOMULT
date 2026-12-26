@@ -69,6 +69,42 @@ function Assert-Intact([string]$Version) {
     if ([IO.File]::ReadAllText("$cible\pilote\bureau.py") -ne $Version) { throw 'Version antérieure modifiée.' }
 }
 
+function Assert-Relance {
+    $profil = Join-Path $travail 'Profil temporaire'
+    $copie = Join-Path $profil "StudioMaison\MisesAJour\$id"
+    $premiere = Join-Path $travail 'Premiere version'
+    $options = @('/nologo','/target:winexe','/platform:x64','/nostdlib+','/langversion:latest','/codepage:65001')
+    foreach ($ref in 'mscorlib','System','System.Core','System.IO.Compression','System.IO.Compression.FileSystem',
+                      'System.Management','System.Net.Http','System.Web.Extensions') {
+        $options += "/r:$fx\$ref.dll"
+    }
+    $sources = @($source, "$PSScriptRoot\app\Relance.cs", "$PSScriptRoot\app\Services.cs",
+                 "$PSScriptRoot\app\Distribution.cs", "$PSScriptRoot\tests\Relance.cs")
+    foreach ($version in 'ancienne','nouvelle') {
+        $dossier = if ($version -eq 'ancienne') { $premiere } else { $copie }
+        $null = New-Item -ItemType Directory -Path $dossier
+        & dotnet.exe $csc @options "/define:$($version.ToUpperInvariant())" "/out:$dossier\StudioMaison.exe" "/resource:$travail\$version.zip,payload.zip" @sources
+        if ($LASTEXITCODE) { throw "Échec de compilation du test de relance $version." }
+    }
+    $avant = (Get-FileHash -LiteralPath "$premiere\StudioMaison.exe").Hash
+    $apres = (Get-FileHash -LiteralPath "$copie\StudioMaison.exe").Hash.ToLowerInvariant()
+    $initial = Start-Process -FilePath "$premiere\StudioMaison.exe" -ArgumentList $id -WindowStyle Hidden -PassThru -Wait
+    if ($initial.ExitCode -ne 0) { throw 'Installation de la première version impossible.' }
+    Assert-Intact ancienne
+    $debut = Start-Process -FilePath "$cible\StudioMaison.exe" -ArgumentList $id,$apres -WindowStyle Hidden -PassThru -Wait
+    if (Test-Path -LiteralPath "$profil\erreur") { throw [IO.File]::ReadAllText("$profil\erreur") }
+    if ($debut.ExitCode -ne 0 -or (Test-Path -LiteralPath $copie) -or
+        [IO.File]::ReadAllText("$profil\termine") -ne '3.2.0.0' -or
+        (Get-FileHash -LiteralPath "$cible\StudioMaison.exe").Hash -ne $apres) {
+        throw 'La nouvelle version n''a pas repris correctement.'
+    }
+    $copies = Get-ChildItem -LiteralPath $temp -Directory -Filter "StudioMaison-test-app-$id.precedent-*"
+    $sauvegardes = @($copies | Where-Object { (Get-FileHash -LiteralPath "$($_.FullName)\StudioMaison.exe").Hash -eq $avant })
+    if ($sauvegardes.Count -ne 1) { throw 'La version de départ n''a pas été conservée.' }
+    Assert-Intact nouvelle
+    Write-Output 'OK. Relance sur trois processus, mutex, nouvelle version, sauvegarde et retrait de la copie temporaire.'
+}
+
 if ((Test-Path -LiteralPath $travail) -or (Test-Path -LiteralPath $cible)) { throw 'Collision temporaire.' }
 $null = New-Item -ItemType Directory -Path $travail
 try {
@@ -137,6 +173,7 @@ class Test {
     $textes = @($copies | ForEach-Object { [IO.File]::ReadAllText((Join-Path $_.FullName 'pilote\bureau.py')) })
     if ($textes -notcontains 'modifie' -or $textes -notcontains 'ancienne') { throw 'Sauvegarde altérée.' }
     Write-Output 'OK. Installation isolée, relance, réparation, mise à jour, sauvegardes, verrou et 10 archives invalides.'
+    Assert-Relance
 } finally {
     $noms = @($travail, $cible) + @(Get-ChildItem -LiteralPath $temp -Directory -Filter "StudioMaison-test-app-$id.precedent-*" | ForEach-Object { $_.FullName })
     foreach ($dossier in $noms) {

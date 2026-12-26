@@ -17,7 +17,7 @@ from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
                           dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
 from console_pc import associer, associer_apres_liaison, changer_service, restaurer, sonde_en_cours
 from controle_pc import commande_pc
-from dialogue_pc import contexte_dialogue, lier_dialogue, observer_echo, prendre_piece, retenir_piece
+from dialogue_pc import CHOIX_EXPIRE, contexte_dialogue, lier_dialogue, observer_echo, prendre_piece, retenir_piece
 from interruption_pc import ouvrir, prolonger, terminer, annuler as priorite_utilisateur
 from lambda_function import MEDIA, NAMES, Refus
 from modele_pieces import QUESTION_MUSIQUE, exemple, resoudre, zones_actives
@@ -88,13 +88,17 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
     if intention["name"].startswith("Raccourci"):
         from raccourcis_pc import decoder_raccourci
         ordre = decoder_raccourci(intention, profil)
+        if attente and ordre["zone"] != attente[0]:
+            raise Refus("Précisez la pièce associée à ce raccourci.")
     elif attente:
         if intention["name"] == "MusiqueIci" and not intention.get("slots"):
             return _demander_musique(profil, session, appareil, *attente)
-        ordre = suite_musicale(intention, profil["zones_alexa"])
+        ordre = suite_musicale(intention, profil["zones_alexa"], profil=profil, piece=attente[0])
         if ordre["action"] == "AnnulerChoix":
             return "D’accord."
         if ordre["zone"] is None:
+            if attente == CHOIX_EXPIRE:
+                raise Refus("Le choix a expiré. Précisez le nom de la pièce.")
             ordre["zone"] = attente[0]
             if ordre["action"] == "Musique" and attente[1]:
                 ordre["action"] = attente[1]
@@ -104,7 +108,7 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
         ordre = decoder(intention, profil["zones_alexa"])
     if ordre["action"] == "Choisir":
         return _demander_musique(profil, session, appareil, ordre["zone"], ordre.get("valeur") or None)
-    if ordre["zone"] is None and profil.get("piece_explicite"):
+    if ordre["zone"] is None and profil.get("piece_explicite") is True:
         raise Refus("Précisez le nom de la pièce.")
     if ordre["zone"] is None and piece_echo is not None:
         if not piece_echo:

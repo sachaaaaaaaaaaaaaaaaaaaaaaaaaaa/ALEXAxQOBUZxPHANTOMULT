@@ -1,4 +1,14 @@
-﻿STUDIO MAISON 1.5   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.6   /   Windows 10 ou 11 x64
+
+Mise à jour d’un foyer existant
+
+Depuis la 1.5 ou avant, arrêtez le relais et quittez l’ancienne application.
+Lancez le nouvel EXE depuis le dossier de téléchargement. Dans Commandes
+Alexa, synchronisez la sélection avant de redémarrer le relais. Vérifiez
+les phrases, dont le nom de chaque pièce seul. Conservez votre profil.
+Pour les versions suivantes, choisissez Mises à jour puis Vérifier maintenant,
+Télécharger et Installer et redémarrer. Les vérifications automatiques sont
+facultatives. Le programme contrôle les empreintes, l’EXE reste non signé.
 
 Installation avec StudioMaison.exe
 
@@ -29,8 +39,8 @@ Dans Audio, associez le serveur. Le lecteur Web est facultatif.
   Ouvrez Commandes Alexa et cochez de 1 à 20 pièces. Cliquez sur
   « Synchroniser la sélection » puis confirmez l’envoi à Amazon des
   noms et des phrases correspondantes. Attendez la compilation.
-  Un modèle 1.3 ou 1.4 reste utilisable si les pièces vocales et leurs
-  raccourcis sont inchangés. Synchronisez à nouveau après toute
+  Pour le choix en deux temps, dites « Salon » puis, à la question
+  d’Alexa, « Quel est le titre en cours ? ». Synchronisez après toute
   modification des pièces vocales ou des raccourcis.
   Si Amazon attend le point d’entrée pour activer les tests, démarrez
   d’abord le relais. Utilisez « Tester les phrases » pour vérifier les
@@ -57,6 +67,11 @@ votre foyer. Si le salon est configuré, « arrête la musique au salon »
 arrête la lecture. « Stop » seul ferme le dialogue.
 
 Options de conversation
+
+- Relais arrêté, ouvrez « Choix de pièce et transferts » pour exiger le
+  nom de la pièce ou autoriser les remplacements de file par la voix.
+  Ces autorisations sont désactivées au départ. Le lecteur Windows
+  demande toujours confirmation lors d’un transfert.
 
 - Dans Conversation, activez « Enchaîner les commandes » et enregistrez.
   Dites « Alexa, Studio Maison », attendez la réponse puis enchaînez vos
@@ -85,8 +100,10 @@ Dans le lecteur, sélectionnez une seule pièce pour consulter les options
 de lecture, la sourdine, la répétition et la minuterie. Un arrêt programmé
 de 1 à 180 minutes requiert le relais automatique en marche.
 Pour transférer la file Qobuz en lecture, vérifiez que les deux lecteurs
-sont allumés, indépendants et sous leurs plafonds. Le lecteur de destination
-doit être au repos et sa file doit être vide. Vérifiez le son sur place.
+sont allumés, indépendants et sous leurs plafonds. Par défaut, choisissez
+une destination au repos avec une file vide. Sous Windows, vous pouvez
+confirmer le remplacement d’une file au repos ou en pause. L’autorisation
+pour une lecture en cours est distincte. Vérifiez le son sur place.
 
 Alexa Smart Home et entretien facultatifs
 

@@ -92,7 +92,8 @@ class Dialogue(unittest.TestCase):
             self.assertEqual(dialogue.prendre_piece(self.profil, session, appareil), (zone, categorie))
 
     def test_choix_expire_a_45_secondes_et_si_l_horloge_recule(self):
-        for delai, attendu in ((44.9, (ZONES[0], None)), (45, None), (-1, None)):
+        for delai, attendu in ((44.9, (ZONES[0], None)), (45, dialogue.CHOIX_EXPIRE),
+                               (-1, dialogue.CHOIX_EXPIRE)):
             with self.subTest(delai=delai):
                 self.temps.time.return_value = 10_000
                 dialogue.retenir_piece(self.profil, SESSION, None, ZONES[0])

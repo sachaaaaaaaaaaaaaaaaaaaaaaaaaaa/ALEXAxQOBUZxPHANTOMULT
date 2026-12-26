@@ -174,7 +174,7 @@ def _catalogue(service, profil):
     return fiches, appareils
 
 
-def _valider(choix, profil):
+def _valider(choix, profil, *, enregistrees=False):
     if not isinstance(choix, list):
         raise Refus("Vérifiez les pièces du foyer.")
     pieces = {}
@@ -193,6 +193,12 @@ def _valider(choix, profil):
         if cle in cles:
             raise Refus("Choisissez des lecteurs différents pour chaque pièce.")
         maximum = _maximum(profil, cle)
+        if enregistrees and type(plafond) is int and 1 <= plafond <= 100:
+            # Après révocation, l'ancien plafond ne doit pas bloquer l'arrêt,
+            # la baisse ou la correction du réglage. Ne jamais élargir une limite.
+            if cle == "pc" and plafond > 5 and entree.get("lecteur") != _pc(profil)["lecteur"]:
+                raise Refus("Vérifiez l’association du lecteur de ce PC.")
+            plafond = min(plafond, maximum)
         if type(plafond) is not int or not 1 <= plafond <= maximum:
             raise Refus(f"Choisissez un plafond de 1 à {maximum} pour cent.")
         pieces[zone] = dict(cle=cle, plafond=plafond)
@@ -209,7 +215,8 @@ def _affectations(profil):
     pieces = profil["pieces"]
     if not isinstance(pieces, dict) or not all(isinstance(p, dict) and "plafond" in p for p in pieces.values()):
         raise Refus("Vérifiez les pièces du foyer.")
-    if _valider([dict(p, zone=z) for z, p in pieces.items()], profil).keys() != pieces.keys():
+    valides = _valider([dict(p, zone=z) for z, p in pieces.items()], profil, enregistrees=True)
+    if valides.keys() != pieces.keys():
         raise Refus("Vérifiez les noms enregistrés dans Pièces.")
     lecteurs = set()
     for piece in pieces.values():
@@ -219,7 +226,7 @@ def _affectations(profil):
         if lecteur in lecteurs:
             raise Refus("Un même lecteur est affecté à plusieurs pièces.")
         lecteurs.add(lecteur)
-    return pieces
+    return {zone: dict(piece, plafond=valides[zone]["plafond"]) for zone, piece in pieces.items()}
 
 
 def resume_pieces(profil):

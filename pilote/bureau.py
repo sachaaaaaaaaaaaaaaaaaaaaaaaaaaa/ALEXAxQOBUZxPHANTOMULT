@@ -16,9 +16,10 @@ from connexion_pc import (ErreurPC, MusicAssistant, adresse_privee, charger_prof
 from console_pc import manifeste
 from controle_pc import commande_pc, resultats_qobuz, verifier_destination
 from dialogue_pc import configurer_dialogue, contexte_dialogue, etat_dialogue
-from foyer_prive import raccourcis_bureau, suivre_routine
+from foyer_prive import portee, raccourcis_bureau, suivre_routine
 from interruption_pc import annuler as priorite_utilisateur, ouvrir as interrompre
 from lambda_function import MEDIA, NAMES, Refus
+from memoire_pc import _empreinte
 from modele_pieces import MAX_PIECES_ALEXA, exemple, zones_actives
 from pieces_pc import (commande_pieces, configurer_pieces, destination, inventaire,
                        resume_pieces)
@@ -35,6 +36,14 @@ SKILL = re.compile(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{
 PHASES = {"connecté", "arrêté", "lecture locale", "restauration à vérifier", "préparation du lecteur",
           "attente du lecteur ou du serveur", "reconnexion en attente", "connexion à Alexa",
           "attente du routage Amazon", "vérification du routage Amazon", "lecteur autonome à associer"}
+OPTIONS_FOYER = ("piece_explicite", "remplacer_file_vocal", "transfert_en_cours")
+
+
+def _cle_options(profil):
+    """Lier le consentement au foyer, aux lecteurs et aux réglages affichés."""
+    return _empreinte(portee(profil), profil.get("compte"), (profil.get("acces_ma") or {}).get("compte"),
+                      profil.get("natif"), profil.get("lecteur"), profil.get("pieces"),
+                      [profil.get(nom) is True for nom in OPTIONS_FOYER])
 
 
 @contextmanager
@@ -203,13 +212,16 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
                         restauration=bool(profil.get("temporaire") and not actif),
                         automatique=bool(pieces and (natif or profil.get("pieces"))),
                         routage=bool(actif and resultat["etat"] == "connecté" and profil.get("temporaire")))
+        resultat.update({nom: profil.get(nom) is True for nom in OPTIONS_FOYER})
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
-                        transfert_en_cours=profil.get("transfert_en_cours") is True,
+                        cle_options=_cle_options(profil),
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
         resultat["modele_actuel"] = modele_actuel(profil) and not resultat["alexa_desactivee"]
         if resultat["modele_actuel"]:
             from modele_pieces import exemples_commandes
+            from testeur_vocal import modele_synchronise
+            resultat["actualiser_modele"] = not modele_synchronise(profil)
             resultat["exemples_commandes"] = exemples_commandes(resultat["zones_alexa"])
         resultat["minuterie"] = minuteries(profil).get(resultat["piece"], 0)
         service = MusicAssistant(resultat["adresse"], profil["jeton"], delai=12 if detecter or groupe else 4)
@@ -442,14 +454,17 @@ def executer(requete):
         if nom == "Ajouter" and (not isinstance(cle, str) or not re.fullmatch("[a-f0-9]{64}", cle)):
             raise Refus("Sélectionnez un titre parmi les résultats Qobuz.")
         if nom == "Transferer":
+            if requete.get("confirmation_transfert") != _cle_options(profil):
+                raise Refus("Vérifiez les pièces et confirmez de nouveau le transfert dans le lecteur.")
             valeur = requete.get("destination") or valeur
         service = None if nom == "AnnulerMinuterie" else _service(profil, delai=35)
-        message = option(service, profil, requete.get("zone"), nom, valeur, cle)
+        message = option(service, profil, requete.get("zone"), nom, valeur, cle,
+                         confirmation_bureau=nom == "Transferer")
         return dict(ok=True, message=message)
     if action == "enceintes":
         profil = charger_profil()
         return dict(ok=True, message="", **inventaire(_service(profil), profil))
-    if action in ("pieces", "tunnel", "synchroniser", "raccourcis"):
+    if action in ("pieces", "tunnel", "synchroniser", "raccourcis", "options_foyer"):
         with verrou(modifier=True) as libre:
             if not libre:
                 raise Refus("Arrêtez le relais avant de modifier cette configuration.")
@@ -466,7 +481,20 @@ def executer(requete):
                                              requete.get("jeton", ""))
                 return dict(ok=True, message="Configuration enregistrée. Démarrez le relais.", **resultat)
             if profil.get("temporaire"):
-                raise Refus("Restaurez la destination Alexa avant de modifier les pièces ou les raccourcis.")
+                raise Refus("Restaurez la destination Alexa avant de modifier les réglages du foyer.")
+            if action == "options_foyer":
+                nom, activer = requete.get("nom"), requete.get("activer")
+                if nom not in OPTIONS_FOYER or type(activer) is not bool:
+                    raise Refus("Vérifiez le réglage de conversation choisi.")
+                if requete.get("cle_options") != _cle_options(profil):
+                    raise Refus("Le foyer ou ses réglages ont changé. Actualisez la page.")
+                modifie = profil.copy()
+                if activer:
+                    modifie[nom] = True
+                else:
+                    modifie.pop(nom, None)
+                enregistrer_profil(modifie)
+                return dict(ok=True, message="Réglage enregistré. Vous pouvez redémarrer le relais.")
             if action == "raccourcis":
                 lignes = valider_raccourcis(profil, requete.get("raccourcis"))
                 modifie = dict(profil, raccourcis=lignes)
@@ -525,6 +553,8 @@ def executer(requete):
                 profil.pop("tentative_alexa", None)
                 profil.pop("raccourcis", None)
                 profil.pop("raccourcis_alexa", None)
+                profil.pop("remplacer_file_vocal", None)
+                profil.pop("transfert_en_cours", None)
                 profil.pop("alexa_desactivee", None)
                 enregistrer_profil(dict(profil, skill=skill))
                 return dict(ok=True, message="Skill modifiée. Relancez le relais pour vérifier son compte.")

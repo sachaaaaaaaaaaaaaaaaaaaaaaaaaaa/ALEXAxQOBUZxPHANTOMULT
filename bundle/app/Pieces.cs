@@ -62,7 +62,7 @@ namespace StudioMaison
                 entete=LignePiece.ColonnesPiece(T("Nom de la pièce",13,Gris,600),T("Lecteur",13,Gris,600),T("Plafond",13,Gris,600));
                 var edition=Boite(P(Duo(T("Lecteur par pièce",19,Encre,650),ajouter),
                     Trou(0,10),entete,vide,table,Trou(0,7),app.Commandes(importer,annuler),
-                    Aide("Choisissez un plafond pour chaque pièce, jusqu’à 100 % pour les sorties autorisées. Un nouveau lecteur démarre avec un plafond de 5 %. Ce réglage ne change pas le volume actuel."),
+                    Aide("Le plafond initial est de 5 %. Sauf autorisation propre à la sortie, le maximum est de 5 % sur le PC et de 15 % sur le réseau. Enregistrer un plafond ne change pas le volume actuel."),
                     Filet(),Duo(conseil,enregistrer)));
                 Page=P(haut,Trou(0,15),edition,indisponibles,Trou(0,12),app.Commandes(alexa,
                     Lien("Lecteur Qobuz",()=>app.Aller(1),"note"),Lien("Continuer vers Démarrage",()=>app.Etape(5),"arrow")));

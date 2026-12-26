@@ -19,9 +19,9 @@ namespace StudioMaison
         private Etat etat=new Etat(), machine=new Etat(), lancement=new Etat();
         private string nom,adresse="",skill="",categorie="Titre",texteRecherche="";
         private int port=80,vue=-1,etape;
-        private readonly Button[] menu=new Button[13];
-        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic","Pièces","Tunnel Alexa","Commandes Alexa","Conversation","Raccourcis","Écoute locale","Gestion Alexa","Alexa Smart Home"};
-        private readonly string[] symboles={"grid","note","install","settings","pulse","speaker","cloud","mic","discussion","flash","ecoute","skill","maison"};
+        private readonly Button[] menu=new Button[14];
+        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic","Pièces","Tunnel Alexa","Commandes Alexa","Conversation","Raccourcis","Écoute locale","Gestion Alexa","Alexa Smart Home","Mises à jour"};
+        private readonly string[] symboles={"grid","note","install","settings","pulse","speaker","cloud","mic","discussion","flash","ecoute","skill","maison","refresh"};
         private DateTime prochainInventaire;
         private int disponibles;
         private readonly ContentControl corps=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
@@ -55,7 +55,8 @@ namespace StudioMaison
             "Donnez une phrase courte à vos commandes préférées.",
             "Détectez le mot « Alexa » avec le microphone de ce PC.",
             "Vérifiez votre compte développeur et votre skill Studio Maison.",
-            "Préparez vos scripts Home Assistant et leur découverte par Alexa."
+            "Préparez vos scripts Home Assistant et leur découverte par Alexa.",
+            "Vérifiez la version de Studio Maison et installez les nouveautés."
         };
         internal Bureau(Services moteur) {
             service=moteur;nom=service.Nom();nomFoyer.Text=nom;
@@ -85,13 +86,16 @@ namespace StudioMaison
                 if(vue<0) Aller(!etat.Oui("profil")?2:
                     Environment.GetCommandLineArgs().Contains("--smart-home")?12:0);
                 else actualiserVue();
+                if(etat.Oui("actualiser_modele")&&vue==0)
+                    Afficher("Avant de prononcer une pièce seule, arrêtez le relais et synchronisez la sélection dans Commandes Alexa.",true);
                 horloge.Start();
+                if(service.GetType()==typeof(Services))_ = VerifierMiseAJour();
             };
             Closing+=(s,e)=>{
                 if(occupe){e.Cancel=true;MessageBox.Show(this,"Une opération est en cours. Attendez la fin avant de fermer l’application.","Studio Maison");}
                 else if(!QuitterPieces())e.Cancel=true;
             };
-            Closed+=(s,e)=>{ferme=true;horloge.Stop();};
+            Closed+=(s,e)=>{ferme=true;horloge.Stop();AnnulerMiseAJour();};
             horloge.Tick+=async(s,e)=>{
                 if(vue==2 && etape==1 && DateTime.UtcNow<attenteVM)await AttendreServeur();
                 else if(WindowState!=WindowState.Minimized && (vue!=2 || etape>=4))await Rafraichir(false);
@@ -114,9 +118,9 @@ namespace StudioMaison
             aide.HorizontalContentAlignment=HorizontalAlignment.Left;aide.Background=Brushes.Transparent;aide.BorderThickness=new Thickness(0);
             aide.Padding=M(12,9,10,9);bas.Children.Add(aide);
             bas.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(3,14,3,14)});
-            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.5",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
+            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.6",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
             var nav=P();nav.Margin=M(13,0,10,0);
-            foreach(int i in new[]{0,1,5,7,8,9,12,10,2,11,6,3,4}){
+            foreach(int i in new[]{0,1,5,7,8,9,12,10,2,11,6,3,4,13}){
                 if(i==7||i==2)nav.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(9,6,10,7)});
                 int idx=i;var b=Bouton(pages[i],()=>Aller(idx));b.Padding=M(11,7,4,7);b.MinHeight=34;b.Margin=M(0,0,0,2);
                 b.HorizontalContentAlignment=HorizontalAlignment.Left;b.BorderThickness=new Thickness(0);menu[i]=b;nav.Children.Add(b);
@@ -133,6 +137,10 @@ namespace StudioMaison
                     var nombre=Boite(T("+"+disponibles,12,"#073D34",650),"#BCF0D8",10,3,false);
                     nombre.ToolTip="Lecteurs réseau disponibles sans affectation";
                     ligne.Children.Add(nombre);
+                }
+                if(i==13&&MiseAJourDisponible){
+                    ligne.Children.Add(Trou(10));
+                    ligne.Children.Add(Boite(T("1",12,"#073D34",650),"#BCF0D8",10,3,false));
                 }
                 menu[i].Content=ligne;
             }
@@ -169,6 +177,7 @@ namespace StudioMaison
                 case 10:corps.Content=EcouteLocale();break;
                 case 11:corps.Content=InstallationAlexa();break;
                 case 12:corps.Content=SmartHome();break;
+                case 13:corps.Content=MiseAJour();break;
             }
             actualiserVue();defilement.ScrollToTop();
             if(page==2&&etape==5)PrevoirBilan();

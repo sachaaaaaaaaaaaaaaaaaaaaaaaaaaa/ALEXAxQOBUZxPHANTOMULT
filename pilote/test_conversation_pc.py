@@ -131,6 +131,60 @@ class Conversation(unittest.TestCase):
         self.assertEqual(self.api.call_args.args, ("player_queues/pause",))
         self.assertEqual(self.api.call_args.kwargs["queue_id"], DEUX["player_id"])
 
+    def test_champ_libre_applique_le_controle_a_la_piece_choisie(self):
+        self.regler(enchainer=True, mode="aucun")
+        with patch.object(commandes_pc, "executer_voix", return_value="Commande reçue.") as ordre:
+            for texte, action in (("coupe le son", "Muet"), ("baisse le volume", "Baisser"),
+                                  ("monte le son", "Monter"), ("minuterie de 15 minutes", "Minuterie"),
+                                  ("annule la minuterie", "AnnulerMinuterie")):
+                with self.subTest(texte=texte):
+                    ordre.reset_mock()
+                    self.dire("ChoisirPiece", zone="terrasse")
+                    self.dire("MusiqueIci", recherche=texte)
+                    ordre.assert_called_once()
+                    demande = ordre.call_args.args[2]
+                    self.assertEqual((demande["action"], demande["zone"]), (action, "Terrasse"))
+
+    def test_raccourci_capture_comme_nom_de_chanson(self):
+        self.regler(enchainer=True, mode="aucun")
+        from raccourcis_pc import nom_intention
+        info = dict(phrase="nom du morceau", action="Info", zone="Terrasse", valeur="")
+        self.profil["modele_alexa"]["version"] = "1.4"
+        self.profil.update(raccourcis=[info], raccourcis_alexa=[info])
+        with patch.object(commandes_pc, "executer_voix", return_value="Commande reçue.") as ordre:
+            self.dire("ChoisirPiece", zone="terrasse")
+            self.dire("MusiqueIci", recherche="Nom du morceau")
+            self.assertEqual(ordre.call_args.args[2]["action"], "Info")
+            ordre.reset_mock()
+            self.dire("ChoisirPiece", zone="séjour")
+            self.dire("MusiqueIci", recherche="nom du morceau")
+            ordre.assert_not_called()
+            self.dire("ChoisirPiece", zone="séjour")
+            self.dire(nom_intention(info))
+            ordre.assert_not_called()
+            self.profil["raccourcis"] = []
+            self.dire("ChoisirPiece", zone="terrasse")
+            self.dire("MusiqueIci", recherche="nom du morceau")
+            ordre.assert_not_called()
+
+    def test_choix_expire_ne_vise_pas_la_piece_memorisee(self):
+        self.regler(enchainer=True, mode="aucun")
+        with patch.object(dialogue_pc, "time") as horloge, \
+                patch.object(commandes_pc, "executer_voix", return_value="Commande reçue.") as ordre:
+            horloge.time.return_value = 100
+            self.dire("ChoisirPiece", zone="terrasse")
+            horloge.time.return_value = 145
+            # Une autre session peut intervenir et purger les sélections périmées.
+            self.envoyer("LaunchRequest", session="c"*64)
+            reponse = self.dire("MusiqueIci", recherche="Nuages")
+            self.assertIn("pièce", reponse["outputSpeech"]["text"])
+            self.api.verifier_serveur.assert_not_called()
+            ordre.assert_not_called()
+            self.dire("ChoisirPiece", zone="terrasse")
+            self.dire("MusiqueIci", recherche="Nuages")
+            ordre.assert_called_once()
+            self.assertEqual(ordre.call_args.args[2]["zone"], "Terrasse")
+
     def test_sonde_ou_utilisateur_invalide_sans_interruption_ni_enrolement(self):
         self.regler(mode="pause")
         bureau.executer(dict(action="detecter_echo"))

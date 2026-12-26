@@ -26,6 +26,7 @@ namespace StudioMaison
             string zone=pieceActive;
             string titre=etat.Lire("titre"),artiste=etat.Lire("artiste");
             var affectations=affectationsAffichees;
+            string confirmation_transfert=operation=="Transferer"?etat.Lire("cle_options"):null;
             if(operation=="Favori"&&!Confirmer("Ajouter « "+titre+" » aux favoris de Music Assistant ? Selon vos réglages de synchronisation, votre bibliothèque Qobuz pourra aussi être modifiée."))return;
             if(operation=="Transferer"){
                 if(valeur==zone||Piece(valeur)==null){
@@ -38,11 +39,12 @@ namespace StudioMaison
             }
             // Une actualisation du foyer peut se produire pendant une confirmation.
             if(!SelectionIndividuelle()||affectations!=affectationsAffichees||zone!=pieceActive||
+               (operation=="Transferer"&&(confirmation_transfert.Length==0||confirmation_transfert!=etat.Lire("cle_options")))||
                (operation=="Favori"&&(titre!=etat.Lire("titre")||artiste!=etat.Lire("artiste")))){
                 Afficher("La lecture a changé. Vérifiez le titre et la pièce avant de réessayer.",true);return;
             }
             _=ActionLocale("Envoi de la commande à "+zone+"…",()=>
-                service.Appel("option",new {zone,operation,valeur,cle},45));
+                service.Appel("option",new {zone,operation,valeur,cle,confirmation_transfert},45));
         }
 
         private UIElement OptionsLecture(){

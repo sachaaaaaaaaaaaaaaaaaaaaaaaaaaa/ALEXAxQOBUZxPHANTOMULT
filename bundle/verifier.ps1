@@ -140,6 +140,8 @@ assert 0 < testeur_vocal._local(personnalise, zones) <= 250
 assert personnalise["languageModel"]["types"][0]["name"] == "STUDIO_PIECE"
 assert modele_pieces.decoder({"name":"MuetPiece","slots":{"zone":{"value":"bureau"}}}, zones)["action"] == "Muet"
 assert modele_pieces.exemple("Bureau").startswith("joue au bureau")
+assert modele_pieces.decoder({"name":"ChoisirPiece","slots":{"zone":{"value":"bureau"}}}, zones)["action"] == "Choisir"
+assert modele_pieces.suite_musicale({"name":"MusiqueIci","slots":{"recherche":{"value":"coupe le son"}}}, zones)["action"] == "Muet"
 assert callable(groupes_pc.commande_groupe)
 assert tunnel_pc.etat_tunnel({}) == {"fixe": False, "hote": ""}
 assert bureau.executer({"action":"bilan"})["pret"] is False

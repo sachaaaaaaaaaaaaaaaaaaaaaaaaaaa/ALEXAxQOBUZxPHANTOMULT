@@ -10,13 +10,15 @@ using static StudioMaison.V;
 [assembly: AssemblyTitle("Studio Maison")]
 [assembly: AssemblyCompany("Studio Maison")]
 [assembly: AssemblyProduct("Studio Maison")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace StudioMaison
 {
     internal static class Program
     {
+        internal static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        internal static string Racine => Path.Combine(Local,"Programs","StudioMaison");
         internal static ResourceDictionary Styles() {
             using(var flux=typeof(Program).Assembly.GetManifestResourceStream("Styles.xaml")) {
                 if (flux==null) throw new InvalidDataException("Le thème de l’application est absent.");
@@ -28,11 +30,12 @@ namespace StudioMaison
             AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling",false);
             AppContext.SetSwitch("Switch.System.IO.BlockLongPaths",false);
             try {
+                bool reprendre=Relance.Attendre(args);
                 var app=new Application {ShutdownMode=ShutdownMode.OnLastWindowClose};
                 app.Resources.MergedDictionaries.Add(Styles());
                 using(var mutex=new Mutex(true,@"Local\StudioMaison.Bureau",out bool premiere)) {
                     if(!premiere) { MessageBox.Show("Studio Maison est déjà ouvert dans cette session.","Studio Maison"); return; }
-                    app.Run(new Installation());
+                    app.Run(new Installation(reprendre:reprendre));
                 }
             } catch (Exception ex) {
                 MessageBox.Show("Impossible d’ouvrir Studio Maison.\n"+ex.GetBaseException().Message,"Studio Maison",MessageBoxButton.OK,MessageBoxImage.Error);
@@ -46,13 +49,15 @@ namespace StudioMaison
         private readonly ProgressBar progression=new ProgressBar{Minimum=0, Maximum=100, Height=7, Foreground=B(Vert), BorderThickness=new Thickness(0),Background=B(Menthe)};
         private readonly StackPanel options=P(), travail=P();
         private bool enCours;
-        internal Installation(bool? dejaInstalle=null) {
+        private readonly bool reprendre;
+        internal Installation(bool? dejaInstalle=null,bool reprendre=false) {
+            this.reprendre=reprendre;
             Title="Studio Maison";WindowStartupLocation=WindowStartupLocation.CenterScreen;Width=548;SizeToContent=SizeToContent.Height;
             ResizeMode=ResizeMode.CanMinimize;Background=Brushes.White;FontFamily=new FontFamily("Segoe UI");
             var bandeau=Boite(H(Badge("marque",48,"#ADFFD8","#024A3E"),Trou(14),T("Studio Maison",26,"White",700)),"#0C3B34",0,28,false);
             var installer=Bouton("Installer et ouvrir",()=>Deployer(true),true,"install");
             var fermer=Bouton("Annuler",Close);fermer.Margin=M(0,0,10);
-            options.Children.Add(T("Installer Studio Maison 1.5",25,Encre,650));
+            options.Children.Add(T("Installer Studio Maison 1.6",25,Encre,650));
             options.Children.Add(Trou(0,10));
             options.Children.Add(T("Préparez votre foyer et écoutez Qobuz avec Alexa sur ce PC ou sur les enceintes de vos pièces.",15,Gris));
             options.Children.Add(Trou(0,21));
@@ -64,7 +69,7 @@ namespace StudioMaison
             var corps=P(options,travail);corps.Margin=M(29,25,29,30);
             var page=P(bandeau,corps);page.Background=Brushes.White;Content=page;
             Closing+=(s,e)=>{if(enCours)e.Cancel=true;};
-            var marque=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","StudioMaison",".studio-maison.install");
+            var marque=Path.Combine(Program.Racine,".studio-maison.install");
             if(dejaInstalle??File.Exists(marque)) {options.Visibility=Visibility.Collapsed;travail.Visibility=Visibility.Visible;Loaded+=(s,e)=>Deployer(false);}
         }
         private void Deployer(bool raccourci) {
@@ -72,7 +77,18 @@ namespace StudioMaison
             options.Visibility=Visibility.Collapsed;travail.Visibility=Visibility.Visible;enCours=true;
             var install=new Thread(()=>{
                 try {
-                    string racine=Deploiement.Installer((label,n)=>Dispatcher.Invoke(()=>{statut.Text=label;progression.Value=n;}),raccourci);
+                    string racine;
+                    try {
+                        racine=Deploiement.Installer((label,n)=>Dispatcher.Invoke(()=>{statut.Text=label;progression.Value=n;}),raccourci);
+                    } finally {
+                        if(reprendre&&!Relance.Demarrer())Dispatcher.Invoke(()=>MessageBox.Show(this,
+                            "Le relais Alexa n’a pas pu être relancé. Vérifiez son état dans Réglages.",
+                            "Studio Maison",MessageBoxButton.OK,MessageBoxImage.Warning));
+                    }
+                    if(Relance.OuvrirInstallation(racine)){
+                        Dispatcher.Invoke(()=>{enCours=false;Close();});
+                        return;
+                    }
                     Dispatcher.Invoke(()=>{
                         var principale=new Bureau(new Services(racine));
                         Application.Current.MainWindow=principale;principale.Show();enCours=false;Close();

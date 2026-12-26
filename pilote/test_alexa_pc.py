@@ -85,6 +85,10 @@ class TestDialoguePC(unittest.TestCase):
             ordre.assert_not_called()
             pc._commande_dialogue(profil, {"name": "PauseSalon"}, None)
             self.assertEqual(ordre.call_args.args[2]["zone"], "Salon")
+            for valeur in (False, "false", 1):
+                profil["piece_explicite"] = valeur
+                pc._commande_dialogue(profil, {"name": "PauseIci"}, "Cuisine")
+                self.assertEqual(ordre.call_args.args[2]["zone"], "Cuisine")
 
     def test_attente_seulement_pour_la_lecture_individuelle_et_le_mode_relais(self):
         profil = dict(PROFIL, zones_alexa=["Salon", "Cuisine"])

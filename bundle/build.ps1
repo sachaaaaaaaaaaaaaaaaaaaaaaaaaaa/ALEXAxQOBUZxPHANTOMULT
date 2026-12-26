@@ -79,7 +79,7 @@ try {
     if ($TesterInterface) {
         $executable = Join-Path $obj 'Test-StudioMaison.exe'
         $options = @($options | Where-Object { $_ -notmatch '^/(out|main|target):|^/resource:.*payload.zip,payload.zip$' })
-        $options += @('/target:exe', '/main:StudioMaison.TestInterface', ('/out:' + $executable), (Join-Path $PSScriptRoot 'tests\Interface.cs'))
+        $options += @('/target:exe', '/main:StudioMaison.TestInterface', ('/out:' + $executable), (Join-Path $PSScriptRoot 'tests\Interface.cs'), (Join-Path $PSScriptRoot 'tests\Distribution.cs'))
     }
     & dotnet.exe $roslyn.Chemin @options
     if ($LASTEXITCODE) { throw 'Echec de compilation C#.' }
