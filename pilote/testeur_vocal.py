@@ -20,6 +20,7 @@ _LIBELLES = {
     "Son": "Rétablir le son", "Info": "Titre en cours", "Favori": "Favori", "Ajouter": "Ajout à la file",
     "Minuterie": "Arrêt différé", "AnnulerMinuterie": "Annuler la minuterie", "Transferer": "Transfert",
     "Choisir": "Choix de la pièce", "Preciser": "Demande de précision sans action",
+    **{nom: "Guide · " + phrases[0] for nom, phrases in voix.GUIDE.items()},
 }
 _SLOTS = ("recherche", "niveau", "minutes", "zone", "destination")
 _SYNCHRO = "Synchronisez les pièces dans Commandes Alexa avec cette version de Studio Maison."

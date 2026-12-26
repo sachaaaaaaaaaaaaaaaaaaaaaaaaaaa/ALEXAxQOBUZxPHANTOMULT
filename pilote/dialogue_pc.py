@@ -15,6 +15,10 @@ from pieces_pc import resume_pieces
 _ERREURS = (Refus, ErreurPC, OSError, TypeError, KeyError, ValueError, AttributeError)
 _DUREE = 90
 _DUREE_PIECE = 45
+_DUREE_GUIDE = 300
+GUIDE_EXPIRE = object()
+_CONFIG_GUIDE = ("natif", "lecteur", "pieces", "zones_alexa", "modele_alexa", "piece_explicite",
+                 "sorties_100", "sortie_20", "transfert_en_cours", "remplacer_file_vocal", "alexa_desactivee")
 _MAX_ATTENTES = 16
 CHOIX_EXPIRE = (None, None)
 _CATEGORIES = (None, "Titre", "Artiste", "Album", "Playlist")
@@ -23,7 +27,7 @@ _CHANGE = "Le foyer ou ses pièces ont changé. Actualisez le tableau de bord."
 
 
 def _defaut():
-    return dict(enchainer=False, mode="aucun", reduction=60, reprise=True, delai=2, zones=[])
+    return dict(enchainer=False, pas_a_pas=False, mode="aucun", reduction=60, reprise=True, delai=2, zones=[])
 
 
 def _portee(profil):
@@ -41,7 +45,7 @@ def _verifier(profil, dossier):
         raise Refus("Associez le serveur avant de régler la conversation.")
     actuel = charger_profil()
     if _portee(actuel) != _portee(profil) or any(
-            actuel.get(k) != profil.get(k) for k in ("natif", "lecteur", "pieces", "zones_alexa", "modele_alexa")):
+            actuel.get(k) != profil.get(k) for k in _CONFIG_GUIDE):
         raise Refus(_CHANGE)
 
 
@@ -68,6 +72,7 @@ def _modifier(profil, liaison=False):
         _verifier(profil, dossier)
         etat = _charger(profil, chemin, liaison)
         avant = json.dumps(etat)
+        _purger_guides(etat)
         yield etat
         apres = json.dumps(etat)
         if apres != avant:
@@ -168,13 +173,145 @@ def prendre_piece(profil, session, appareil):
     return zone, categorie
 
 
+def _purger_guides(etat):
+    """Retirer les mots au premier accès après expiration, y compris si l’horloge recule."""
+    guides = etat.get("guides")
+    if not guides:
+        return False
+    maintenant = time.time()
+    change = False
+    for cle, guide in guides.items():
+        debut = guide.get("debut")
+        if "etape" in guide and (type(debut) not in (int, float)
+                                 or not 0 <= maintenant - debut < _DUREE_GUIDE):
+            # Conserver un témoin sans contenu pour bloquer la réponse tardive.
+            guides[cle] = {"appareil": guide.get("appareil")}
+            change = True
+    return change
+
+
+def _invalider_guides(etat, appareil=None):
+    """Un aller-retour dans les réglages ne doit pas réactiver une ancienne confirmation."""
+    echo = _empreinte(appareil) if appareil else None
+    for cle, guide in etat.get("guides", {}).items():
+        if "etape" in guide and (not echo or guide.get("appareil") == echo):
+            etat["guides"][cle] = {"appareil": guide.get("appareil")}
+
+
+def _preuve_guide(profil, etat, appareil):
+    return _empreinte({k: profil.get(k) for k in _CONFIG_GUIDE}, etat.get("conversation"),
+                       etat["echos"].get(appareil))
+
+
+def _valider_etape(profil, etape):
+    if (not isinstance(etape, dict) or set(etape) - {"phase", "zone", "action", "valeur"}
+            or not all(isinstance(v, str) and v.isprintable() and len(v) <= 240 for v in etape.values())
+            or not etape.get("phase", "").strip()):
+        raise Refus("Étape de conversation invalide.")
+    zones = zones_actives(profil)
+    if not zones or profil.get("alexa_desactivee") or (etape.get("zone") and etape["zone"] not in zones):
+        raise Refus("Vérifiez les pièces synchronisées avec Alexa.")
+
+
+def retenir_guide(profil, session, appareil, etape):
+    """Une seule question en attente par Echo, ou par session sans appareil identifiable."""
+    cle = _cle_tour(profil, session, appareil)
+    _valider_etape(profil, etape)
+    echo = _empreinte(appareil) if appareil else None
+    with _modifier(profil) as etat:
+        guides = etat.setdefault("guides", {})
+        if cle in guides and (not guides[cle] or guides[cle].get("suspendu")):
+            raise Refus("Cette conversation est suspendue ou a été remplacée sur cet appareil.")
+        guides.pop(cle, None)
+        if echo:
+            for autre, ancien in guides.items():
+                if ancien.get("appareil") == echo:
+                    guides[autre] = {}  # Tour remplacé, sans nom ni paramètre.
+        while len(guides) >= _MAX_ATTENTES:
+            del guides[next(iter(guides))]
+        guides[cle] = dict(debut=time.time(), appareil=echo, etape=etape.copy(),
+                           preuve=_preuve_guide(profil, etat, appareil))
+    return True
+
+
+def suspendre_guide(profil, session, appareil, *, explicite=False):
+    """Réserver la question à la prochaine ouverture, sans relancer les cinq minutes."""
+    cle = _cle_tour(profil, session, appareil)
+    if not (dossier_pc() / "dialogue.dpapi").is_file():
+        return False
+    with _modifier(profil) as etat:
+        guides = etat.get("guides", {})
+        guide = guides.get(cle)
+        if not guide:
+            return False
+        if not appareil:
+            del guides[cle]
+            if not guides:
+                etat.pop("guides", None)
+            return False
+        if "etape" not in guide:
+            return False
+        guide.setdefault("suspendu", "attends" if explicite is True else "silence")
+        return True
+
+
+def oublier_guide(profil, session, appareil, *, conserver_attente=False):
+    """Une fin tardive n’agit jamais sur la session qui a repris la question."""
+    cle = _cle_tour(profil, session, appareil)
+    if not (dossier_pc() / "dialogue.dpapi").is_file():
+        return False
+    with _modifier(profil) as etat:
+        guides = etat.get("guides", {})
+        guide = guides.get(cle)
+        # Après « attends », le simulateur peut notifier USER_INITIATED lors
+        # de la réouverture. Seule cette notification conserve la demande.
+        if not guide or (conserver_attente is True and guide.get("suspendu") == "attends"):
+            return False
+        del guides[cle]
+        if not guides:
+            etat.pop("guides", None)
+        return True
+
+
+def prendre_guide(profil, session, appareil, *, reouvrir=False):
+    """Consommer avant exécution. Seule une ouverture explicite peut retrouver un tour précédent."""
+    cle = _cle_tour(profil, session, appareil)
+    if not (dossier_pc() / "dialogue.dpapi").is_file():
+        return None
+    echo = _empreinte(appareil) if appareil else None
+    with _modifier(profil) as etat:
+        guides = etat.get("guides", {})
+        if cle in guides:
+            if not guides[cle] or guides[cle].get("suspendu"):
+                return GUIDE_EXPIRE
+            guide = guides.pop(cle)
+        elif reouvrir is True and echo:
+            ancienne = next((k for k, g in guides.items() if g.get("appareil") == echo), None)
+            if ancienne is None:
+                return None
+            guide = guides[ancienne]
+            guides[ancienne] = {}  # Un retour de l’ancienne session ne peut plus reprendre le guide.
+        else:
+            return None
+        if not guides:
+            etat.pop("guides", None)
+        if (guide.get("appareil") != echo or "etape" not in guide
+                or guide.get("preuve") != _preuve_guide(profil, etat, appareil)):
+            return GUIDE_EXPIRE
+        try:
+            _valider_etape(profil, guide["etape"])
+        except Refus:
+            return GUIDE_EXPIRE
+        return guide["etape"]
+
+
 def _preferences(profil, etat):
     r = etat.get("conversation")
     if r is None:
         return _defaut()
     sorties = _sorties(profil)
     zones = [z for z, signature in r["zones"].items() if sorties.get(z) == signature]
-    return dict(r, zones=zones, mode=r["mode"] if zones else "aucun")
+    return dict(r, pas_a_pas=r.get("pas_a_pas") is True, zones=zones, mode=r["mode"] if zones else "aucun")
 
 
 def _lire(profil):
@@ -183,7 +320,12 @@ def _lire(profil):
         with _verrou(chemin.with_suffix(".lock")) as libre:
             if not libre:
                 raise Refus("Les réglages de conversation sont occupés. Réessayez.")
-            return _charger(profil, chemin)
+            etat = _charger(profil, chemin)
+            if not _purger_guides(etat):
+                return etat
+        # Relire sous le verrou d’écriture pour ne pas écraser un tour concurrent.
+        with _modifier(profil) as etat:
+            return etat
     return {"echos": {}}
 
 
@@ -245,9 +387,10 @@ def observer_echo(profil, appareil):
         return False
 
 
-def _reglages(profil, requete):
+def _reglages(profil, requete, precedent):
     r = {k: requete.get(k) for k in _defaut()}
-    if (type(r["enchainer"]) is not bool or type(r["reprise"]) is not bool
+    r["pas_a_pas"] = requete.get("pas_a_pas", precedent.get("pas_a_pas") is True)
+    if (type(r["enchainer"]) is not bool or type(r["reprise"]) is not bool or type(r["pas_a_pas"]) is not bool
             or r["mode"] not in ("aucun", "pause", "attenuation")
             or type(r["reduction"]) is not int or not 20 <= r["reduction"] <= 100
             or type(r["delai"]) is not int or not 0 <= r["delai"] <= 10):
@@ -276,6 +419,7 @@ def _associer(profil, etat, requete):
         raise Refus("Choisissez un nom différent pour chaque Echo.")
     etat["echos"][attente["appareil"]] = dict(cle=secrets.token_hex(16), nom=nom, zone=zone,
                                               identite=_identite(profil, zone))
+    _invalider_guides(etat, attente["appareil"])
     del etat["attente"]
     return "Echo associé à la pièce " + zone + "."
 
@@ -285,7 +429,10 @@ def configurer_dialogue(profil, requete):
     action = requete.get("action")
     with _modifier(profil) as etat:
         if action == "conversation":
-            etat["conversation"] = _reglages(profil, requete)
+            reglages = _reglages(profil, requete, etat.get("conversation", {}))
+            if reglages != etat.get("conversation"):
+                _invalider_guides(etat)
+            etat["conversation"] = reglages
             message = "Réglages de conversation enregistrés."
         elif not profil.get("compte"):
             raise Refus("Démarrez d’abord le relais et vérifiez le compte Alexa.")
@@ -304,6 +451,7 @@ def configurer_dialogue(profil, requete):
             if not appareil:
                 raise Refus("Cet Echo n’est pas associé au foyer.")
             del etat["echos"][appareil]
+            _invalider_guides(etat, appareil)
             message = "Association de l’Echo supprimée."
         else:
             raise Refus("Réglage de conversation inconnu.")

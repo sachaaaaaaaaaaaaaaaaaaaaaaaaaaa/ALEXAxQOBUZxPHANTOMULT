@@ -1,13 +1,13 @@
-# Installer Studio Maison 1.7.1 sur un PC Windows
+# Installer Studio Maison 1.8 sur un PC Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.1/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.1/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.7.1)
+**Version 1.8 du guide vocal** · Utilisez l’EXE 1.8 et son fichier d’empreinte. [Versions publiées sur GitHub](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases). Les versions 1.7.1 et antérieures ne proposent pas le mode pas à pas.
 
 **Écoutez Qobuz sur le PC, sur une enceinte réseau ou dans plusieurs pièces.** Studio Maison installe ses outils, accompagne la création du serveur et relie votre skill Alexa à Music Assistant. Vous validez vos comptes et choisissez où la musique doit sortir. Le navigateur peut ensuite être fermé.
 
 | Votre objectif | Où aller |
 | --- | --- |
 | Essayer les commandes à la voix | [Mini-tutoriel avec exemples](#premiers-pas-à-la-voix) |
-| Passer à la 1.7.1 | [Conserver le foyer existant](#mise-à-jour) |
+| Passer à la 1.8 | [Conserver le foyer existant](#mise-à-jour) |
 | Installer ou vérifier la skill de développement | [Installation Alexa](#4-alexa) et [Gestion Alexa](#gestion-alexa) |
 | Donner une commande fixe sans ouvrir Studio Maison | [Alexa Smart Home](#alexa-smart-home) ou [Routines personnelles](#routines-personnelles) |
 | Préparer un nouveau PC | [Installation en six étapes](#première-installation) |
@@ -44,26 +44,28 @@ Dans le dossier de téléchargement, ouvrez PowerShell et exécutez la commande 
 Get-FileHash -Algorithm SHA256 -LiteralPath .\StudioMaison.exe
 ~~~
 
-Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.7.1](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.1/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
+Comparez la valeur de **Hash** à la première chaîne du fichier d’empreinte fourni avec le même EXE, sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
 
 </details>
 
 ## Mise à jour
 
+Pour utiliser « guide-moi », installez la 1.8. Avec le relais arrêté, ouvrez **Commandes Alexa** puis **Synchroniser la sélection**. Redémarrez ensuite le relais. Ce passage est nécessaire une seule fois après une mise à jour depuis la 1.7.1. Si la 1.8 est déjà installée et synchronisée, choisissez directement **Conversation → Mode pas à pas → Sur demande**.
+
 ### Depuis la version 1.5 ou une version antérieure
 
-Utilisez une fois le [nouvel EXE](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.1/StudioMaison.exe). Ces versions ne disposent pas encore du menu **Mises à jour**.
+Utilisez une fois le nouvel EXE. Ces versions ne disposent pas encore du menu **Mises à jour**.
 
 1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
-2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.7.1 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
+2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.8 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
 3. Vérifiez les lecteurs dans **Pièces**. Pour activer le choix de pièce en deux temps, synchronisez la sélection dans [Commandes Alexa](#commandes-alexa) avec le relais arrêté, même si les pièces et raccourcis sont inchangés. Contrôlez le résultat dans **Gestion Alexa → Vérifier Alexa**.
-4. Relancez le relais depuis la version 1.7.1, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
+4. Relancez le relais depuis la version 1.8, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
 
 5. Ouvrez [Conversation](#conversation). Choisissez si Alexa doit attendre une autre commande et si Studio Maison doit suspendre ou atténuer la musique. **Le microphone local reste coupé par défaut.**
 
 ### Depuis la version 1.6
 
-La 1.7.1 ajoute de nouvelles formulations. Les comptes, les lecteurs et les plafonds sont conservés. Une fois la mise à jour terminée, arrêtez le relais dans **Réglages** et cliquez sur **Commandes Alexa → Synchroniser la sélection** pour mettre à jour le modèle français. Redémarrez ensuite le relais. Si la sélection a déjà été synchronisée avec la version publiée, vous pouvez passer directement au [premier essai](#premiers-pas-à-la-voix).
+La 1.8 ajoute de nouvelles formulations. Les comptes, les lecteurs et les plafonds sont conservés. Une fois la mise à jour terminée, arrêtez le relais dans **Réglages** et cliquez sur **Commandes Alexa → Synchroniser la sélection** pour mettre à jour le modèle français. Redémarrez ensuite le relais. Si la sélection a déjà été synchronisée avec la version publiée, vous pouvez passer directement au [premier essai](#premiers-pas-à-la-voix).
 
 1. Dans **Mises à jour**, cliquez sur **Vérifier maintenant**. Un indicateur dans le menu signale les nouvelles versions. Ouvrez **Notes de version** pour lire les changements avant de continuer.
 2. Choisissez **Télécharger**. Le lecteur reste disponible. Vous pouvez annuler le téléchargement ou le supprimer avant l’installation.
@@ -78,7 +80,6 @@ Le programme vérifie le dépôt, la version, les deux [empreintes fournies par 
 
 **Évitez de réassocier un serveur qui fonctionne.** Le bouton **Réassocier le serveur** remplace le profil local. Il faut alors refaire les associations audio, les pièces et le tunnel fixe.
 
-Si vous avez déjà une version d’essai numérotée **1.7.1** sans le tutoriel, le contrôle automatique ne proposera pas une seconde fois le même numéro. Arrêtez le relais, fermez la fenêtre et lancez l’EXE publié depuis Téléchargements. Synchronisez le modèle puis redémarrez le relais.
 
 ## Première installation
 
@@ -202,22 +203,51 @@ L’application envoie le jeton à l’[API Home Assistant](https://developers.h
 
 ## Premiers pas à la voix
 
-Dans l’application Windows, ouvrez **Commandes Alexa → Voir les exemples**. L’aide reprend les noms de vos pièces synchronisées. Choisissez un thème sous le tutoriel pour voir les formulations correspondant à votre installation.
+**[Fiche à imprimer en gros caractères](output/pdf/Studio-Maison-Pas-a-pas.pdf)** · La fiche est aussi accessible directement par le bouton **Fiche à imprimer** dans le guide de l’application.
 
-![Tutoriel et exemples de commandes dans Studio Maison](docs/guide-vocal.png)
+**Choisissez ce que vous voulez faire.** Dans l’application, ouvrez **Commandes Alexa → Voir les exemples**. Sélectionnez **Écouter**, **Contrôler la lecture**, **Volume** ou **Changer de titre**. Ces boutons vous montrent les étapes sans agir sur vos enceintes.
 
-### Première conversation
+![Guide des actions vocales dans Studio Maison](docs/guide-vocal.png)
 
-1. **Vérifiez la connexion.** Le tableau de bord doit afficher **En ligne**. Pour poursuivre sans rouvrir la skill entre deux commandes, activez **Conversation → Enchaîner les commandes** et enregistrez.
-2. **Ouvrez la skill.** Sur l’Echo, dites « Alexa, ouvre Studio Maison ». Dans la console Amazon, choisissez **Test → Development → French (FR)** et saisissez « ouvre studio maison ». Attendez sa réponse.
-3. **Faites un essai sans lancer de musique.** Dites « Quel est le titre en cours au salon ? ». Si le lecteur est au repos, une réponse indiquant qu’aucun titre ne joue est normale.
-4. **Choisissez un titre.** Vérifiez d’abord le volume. Dites « Joue au salon le titre Get Lucky ». Vous pouvez aussi dire « Salon », attendre la question « Que voulez-vous écouter ? », puis répondre « Le titre Get Lucky ». Cette commande peut remplacer la file de la pièce.
-5. **Enchaînez les actions.** Dites « Mets en pause au salon ». Attendez la réponse. Dites ensuite « Reprends la musique au salon ». La reprise nécessite un lecteur en pause.
-6. **Terminez.** « Arrête la musique au salon » arrête le lecteur. « Stop » seul ferme la conversation. Rouvrez Studio Maison si Alexa n’écoute plus.
+### Demander à être guidé
+
+1. Vérifiez que le tableau de bord indique **En ligne**. Dites **« Alexa, ouvre Studio Maison »**.
+2. Attendez la réponse, puis dites **« Guide-moi »**. Alexa vous pose une seule question à la fois. Attendez la fin de chaque question avant de répondre. Un seul mot peut suffire.
+3. Si Alexa demande une pièce, dites son nom. Si elle annonce déjà la pièce, répondez directement à sa question sur l’action.
+4. Écoutez le résumé. Dites **« oui »** si le choix est bon. Dites **« non »** pour le corriger. Dites **« stop »** pour quitter sans confirmer.
+
+| Ce que vous voulez faire | Réponses à donner, une à la fois |
+| --- | --- |
+| Écouter de la musique | Dites « écouter ». Choisissez « titre », « artiste », « album » ou « playlist ». Donnez le nom demandé. |
+| Dire un nom en plusieurs fois | Donnez le premier mot. Après la relecture, dites « suite ». Attendez la question, puis donnez le mot suivant. Répétez si besoin. Dites « oui » uniquement quand le nom complet est correct. |
+| Faire une pause | Dites « pause ». Attendez qu’Alexa rappelle la pièce et l’action. Confirmez. |
+| Reprendre la musique | Si la lecture est en pause, dites « reprendre » et confirmez. |
+| Régler le volume | Dites « volume ». Écoutez la limite de la pièce et donnez un nombre. Alexa relit le niveau avant de le régler. |
+| Changer de morceau | Dites « suivant » ou « précédent », puis confirmez. |
+| Savoir ce qui joue | Dites « titre en cours », puis confirmez. |
+| Arrêter la musique | Dites « arrête la musique » et confirmez. « Stop » seul ferme le dialogue. |
+
+**Pour essayer sans lancer de musique**, demandez à être guidé, choisissez « écouter », puis « artiste ». Donnez un premier mot, dites « suite » à la relecture et ajoutez un mot. Écoutez le nom complet puis dites « stop » au lieu de confirmer.
+
+### Prendre son temps
+
+- **« Répète »** fait réentendre la question. **« Aide »** rappelle les choix utiles.
+- **« Retour »** revient à l’étape précédente. **« Recommence »** repart du début.
+- **« Attends »** permet une pause. Sur le même Echo identifiable, rouvrez Studio Maison dans les cinq minutes. Le premier « oui » à « Continuer le guide ? » rétablit la question. Il faudra encore confirmer l’action.
+- Si Alexa ferme le micro après un silence, rouvrez la skill. [Alexa limite le temps d’écoute et peut relancer une fois](https://developer.amazon.com/en-US/docs/alexa/custom-skills/manage-skill-session-and-session-attributes.html). Les cinq minutes concernent la mémorisation de la demande, sans écoute continue. Si l’appareil n’est pas reconnu ou si la demande a expiré, redemandez le guide.
+- Les mots en attente sont protégés dans votre profil Windows et retirés au prochain accès après expiration. Le mode **Détails 30 min** du [journal](#logs) est indépendant et peut conserver une copie des textes pendant la durée du journal.
+
+### Choisir le mode de conversation
+
+Dans **Conversation → Mode pas à pas**, choisissez **Sur demande** pour conserver les commandes directes et démarrer le guide en disant « guide-moi ». Sélectionnez **Automatique** si vous souhaitez être guidé à chaque ouverture. Cliquez sur **Enregistrer les réglages**.
+
+Le guide fonctionne même quand **Enchaîner les commandes** est désactivé. Activez cette option pour demander une autre action dans la même pièce après la première. Pour changer de pièce, dites « recommence ». Le guide traite un lecteur à la fois. Les commandes collectives et le transfert restent disponibles dans le mode direct.
+
+![Choix du mode de conversation dans Studio Maison](docs/conversation.png)
 
 ### Exemples à essayer
 
-Remplacez « salon » par le nom de votre pièce. Si vous avez plusieurs enceintes, nommez la pièce dans la même phrase ou choisissez-la juste avant. Le choix en deux temps vaut pour la réponse suivante du même appareil dans la même session, pendant moins de 45 secondes.
+Les commandes directes restent disponibles sans « guide-moi » en mode **Sur demande**. Remplacez « salon » par le nom de votre pièce. Pour la demande directe en deux temps, le choix vaut pour la réponse suivante du même appareil dans la même session, pendant moins de 45 secondes.
 
 | Objectif | Phrase |
 | --- | --- |
@@ -242,7 +272,7 @@ Remplacez « salon » par le nom de votre pièce. Si vous avez plusieurs enceint
 
 ## Commandes Alexa
 
-**Version 1.7.1** — Synchronisez le modèle une fois par foyer après la mise à jour, même sans changer les pièces. Vérifiez ensuite « quelle musique joue », « mets la musique sur pause » et « reprends la musique ». Pour arrêter la lecture, dites « arrête la musique au salon ». « Stop » seul ferme le dialogue. Amazon peut aussi traiter « arrête tout » comme une fermeture.
+**Version 1.8** — Synchronisez le modèle une fois par foyer après la mise à jour, même sans changer les pièces. Vérifiez ensuite « quelle musique joue », « mets la musique sur pause » et « reprends la musique ». Pour arrêter la lecture, dites « arrête la musique au salon ». « Stop » seul ferme le dialogue. Amazon peut aussi traiter « arrête tout » comme une fermeture.
 
 **Installer la skill** à l’étape 4 prépare le brouillon de base. La synchronisation ci-dessous compile les commandes pour les pièces et les raccourcis choisis. Faites-la à la première installation puis à chaque modification des noms ou des raccourcis. Le mode conversation et l’association d’un Echo se règlent sans recompiler le modèle.
 
@@ -317,7 +347,7 @@ Le relais intervient seulement sur une piste Qobuz active et vérifiable, sur un
 
 L’association sert à dire « suivant » ou « mets en pause » dans la bonne pièce, même si un autre Echo a commandé le foyer juste avant.
 
-1. Synchronisez les pièces vocales et vérifiez que le relais 1.7.1 est en ligne.
+1. Synchronisez les pièces vocales et vérifiez que le relais 1.8 est en ligne.
 2. Dans **Conversation → Echo et pièces**, cliquez sur **Détecter un Echo**.
 3. Dans les 90 secondes, dites **« Alexa, Studio Maison »** sur l’appareil à associer. Évitez les autres Echo et le simulateur pendant cette opération. Si deux appareils répondent, relancez la détection.
 4. Lorsque l’application indique qu’un appareil a répondu, donnez-lui un nom local, choisissez sa pièce et cliquez sur **Associer cet Echo**.
@@ -355,8 +385,8 @@ Ouvrez **Scripts → Actualiser l’aperçu**. Pour chaque pièce, Studio Maison
 ![Sélection des scripts du foyer, état des éléments conformes et commandes à créer](docs/smart-home.png)
 
 1. Cochez uniquement les scripts souhaités. Pour un premier essai, choisissez une pause. Examinez les lignes **À créer**, **Conforme** et les éventuels conflits.
-2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.7.1 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
-3. Laissez le relais 1.7.1 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
+2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.8 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
+3. Laissez le relais 1.8 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
 4. Si vous modifiez une pièce ou un raccourci, actualisez l’aperçu et resynchronisez. Faites cette opération séparément de la synchronisation du modèle vocal. Évitez les modifications simultanées dans un autre éditeur. Un script de même nom ou modifié en dehors de Studio Maison est préservé.
 
 ### Relier les scripts à Alexa
@@ -549,7 +579,7 @@ La [demande transmise à une skill par Amazon](https://developer.amazon.com/en-U
 
 ![Codes HTTP, durée et réponse du relais dans un foyer fictif](docs/logs.png)
 
-**Réponse préparée** indique le résultat du pilote. Le relais peut émettre un avis d’attente avant ce résultat. En 1.7.1, **Réponse prête** précède **Écriture HTTP terminée**. Cette dernière confirme la fin de l’écriture locale. Vérifiez séparément le résultat reçu dans le simulateur Amazon ou sur l’Echo. **Connexion HTTP interrompue** signale une coupure avant la fin de l’écriture. En cas de doute, vérifiez l’état du lecteur avant de répéter une demande. L’absence de ligne peut aussi indiquer un autre relais actif, un disque indisponible ou une demande qui n’est pas parvenue à la skill.
+**Réponse préparée** indique le résultat du pilote. Le relais peut émettre un avis d’attente avant ce résultat. Depuis la 1.7.1, **Réponse prête** précède **Écriture HTTP terminée**. Cette dernière confirme la fin de l’écriture locale. Vérifiez séparément le résultat reçu dans le simulateur Amazon ou sur l’Echo. **Connexion HTTP interrompue** signale une coupure avant la fin de l’écriture. En cas de doute, vérifiez l’état du lecteur avant de répéter une demande. L’absence de ligne peut aussi indiquer un autre relais actif, un disque indisponible ou une demande qui n’est pas parvenue à la skill.
 
 ### Confidentialité et export
 
@@ -570,7 +600,7 @@ La [demande transmise à une skill par Amazon](https://developer.amazon.com/en-U
 | Le micro ne réagit pas | Vérifiez le moteur vocal, le micro par défaut et les autorisations Windows. Laissez l’application ouverte et non réduite. Testez dans le calme. |
 | Amazon refuse la création ou le compte est ambigu | Utilisez **Gestion Alexa → Vérifier Alexa**. Vérifiez le compte développeur, sa seule organisation et l’absence d’un autre brouillon Studio Maison. Si besoin, ouvrez **Configuration manuelle**. |
 | Un script HA est en conflit | Vérifiez les noms déjà utilisés dans Home Assistant et l’état du script. N’écrasez pas une modification externe. |
-| Le script est créé mais ne commande rien | Vérifiez que le relais 1.7.1 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
+| Le script est créé mais ne commande rien | Vérifiez que le relais 1.8 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
 | La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
 | Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
 | **Tester les phrases** reste grisé | Vérifiez l’association du serveur. Arrêtez le relais et synchronisez la sélection depuis la version 1.3 avant de relancer le relais. |

@@ -49,7 +49,7 @@ SOURCES = {
     "pilote": (
         "acces_pc.py", "alexa_console.py", "alexa_pc.py", "assistant_alexa.py", "bureau.py",
         "connexion_pc.py", "console_pc.py", "controle_pc.py", "lambda_function.py",
-        "journal_pc.py", "journal_alexa.py",
+        "journal_pc.py", "journal_alexa.py", "guide_vocal.py",
         "pieces_pc.py", "tunnel_pc.py", "processus_pc.py", "sendspin_pc.py", "simulateur.py", "simulation.py",
         "zones_ha.py", "modele_pieces.py", "groupes_pc.py",
         "commandes_pc.py", "lexique_pc.py", "memoire_pc.py", "options_pc.py",
@@ -62,6 +62,7 @@ SOURCES = {
     "windows": (
         "Demarrage-Alexa.ps1", "Installer-Sendspin.ps1", "Preparer-Foyer.ps1",
         "Reprendre-Studio.ps1", "Studio-Maison.ps1"),
+    "output/pdf": ("Studio-Maison-Pas-a-pas.pdf",),
     "docs": ("bureau.png", "installation.png", "sortie-windows.png", "reglages.png",
              "pieces.png", "tunnel.png", "bilan.png", "lecteur.png",
              "multiroom.png", "commandes-alexa.png", "import-ha.png",
@@ -69,7 +70,7 @@ SOURCES = {
              "raccourcis.png", "ecoute-locale.png", "installation-alexa.png",
              "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png",
              "options-foyer.png", "mises-a-jour.png", "logs.png", "logs-conversation.png",
-             "guide-vocal.png"),
+             "guide-vocal.png", "mode-pas-a-pas.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

@@ -2,19 +2,21 @@
 
 ## Studio Maison pour Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
+**[Dernière version publiée de StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-**Studio Maison 1.7.1** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
+**Studio Maison 1.8** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
 
-[Première installation](BUREAU.md#première-installation) · [Passer à la 1.7.1](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
+[Première installation](BUREAU.md#première-installation) · [Passer à la 1.8](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
 
-**[Mini-tutoriel vocal et exemples](BUREAU.md#premiers-pas-à-la-voix)** · Dans l’application, ouvrez **Commandes Alexa → Voir les exemples**. Dites « Alexa, ouvre Studio Maison », attendez la réponse puis dites « Quel est le titre en cours au salon ? ». Pour écouter un titre, dites « Salon », attendez la question et répondez « Le titre Get Lucky ».
+**Le guide pas à pas nécessite l’EXE 1.8 et la synchronisation du modèle Alexa de cette version.**
+
+**[Premiers pas à la voix](BUREAU.md#premiers-pas-à-la-voix)** · Dans **Commandes Alexa → Voir les exemples**, choisissez votre objectif. Pour progresser à votre rythme, ouvrez Studio Maison et dites « guide-moi ». Alexa pose les questions une par une. Dites « suite » pour ajouter un mot à un nom et « oui » pour confirmer l’action. Le mode **Sur demande** est sélectionné par défaut.
 
 **Dites « Alexa, Studio Maison »**, puis votre commande. Activez **Enchaîner les commandes** pour continuer tant qu’Alexa écoute. Dans [Conversation](BUREAU.md#conversation), vous pouvez choisir la pause ou une baisse progressive du volume à l’ouverture de la skill. Les réglages de reprise restent propres au foyer.
 
 **Pour un nouveau foyer**, autorisez le compte Amazon développeur puis choisissez [Installer la skill](BUREAU.md#4-alexa). Studio Maison recherche un brouillon compatible avant d’en créer un. Si Amazon refuse la création, le parcours manuel reste disponible.
 
-**Depuis la 1.6 ou la 1.7**, ouvrez **Mises à jour → Vérifier maintenant**. Après installation, arrêtez le relais, synchronisez les pièces dans **Commandes Alexa**, puis redémarrez le relais. Dans la 1.7.1, l’onglet [Logs](BUREAU.md#logs) rapproche la demande Alexa, l’action décodée et les réponses des services. Pour lire les textes de la conversation, activez **Détails 30 min** avant de faire l’essai.
+**Depuis la 1.6 ou la 1.7**, ouvrez **Mises à jour → Vérifier maintenant**. Après installation, arrêtez le relais, synchronisez les pièces dans **Commandes Alexa**, puis redémarrez le relais. Dans la 1.8, l’onglet [Logs](BUREAU.md#logs) rapproche la demande Alexa, l’action décodée et les réponses des services. Pour lire les textes de la conversation, activez **Détails 30 min** avant de faire l’essai.
 
 **Depuis la 1.5 ou une version antérieure**, arrêtez le relais et lancez une fois le nouvel EXE. Dans **Commandes Alexa**, synchronisez la sélection avant de redémarrer le relais. Vérifiez le résultat avec **Tester les phrases**. Les prochaines versions seront proposées dans [Mises à jour](BUREAU.md#mise-à-jour).
 
@@ -150,6 +152,9 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Version 1.8 · Aide près de l’Echo | La [fiche à imprimer](output/pdf/Studio-Maison-Pas-a-pas.pdf) rappelle les mots utiles en gros caractères sur une page A4. Le bouton du guide ouvre la copie locale. | Contrôle du PDF et du lien dans le bureau, vérification de la présence du fichier dans l’EXE. Le simulateur Amazon a relu un nom donné en deux fois, répété puis corrigé un niveau, et reposé la question après réouverture sans régler le volume. |
+| Version 1.8 · Guide pas à pas | [Premiers pas à la voix](BUREAU.md#premiers-pas-à-la-voix) explique les actions avec quatre parcours interactifs. Pour les personnes qui préfèrent des réponses courtes, « guide-moi » propose une question à la fois, accepte les noms en plusieurs fragments et attend une confirmation. Le mode sur demande préserve les habitudes du foyer. | Parcours simulés de choix, correction, répétition, annulation et confirmation unique, tests de non-régression du mode direct et vérification de l’interface Windows. |
+| Version 1.8 · Temps de réponse | Le guide peut retrouver sa question sur le même Echo identifiable durant cinq minutes, sans prolonger l’écoute. Une première confirmation reprend le guide. La seconde valide l’action. Windows protège les fragments dans les données du foyer. | Simulations d’expiration, d’ancienne session, de changement de pièce et de plafond, de refus du lecteur, de sonde de démarrage et d’appareil étranger. |
 | Version 1.7.1 · Apprendre à commander Alexa | [Premiers pas à la voix](BUREAU.md#premiers-pas-à-la-voix) explique l’ouverture, la lecture en deux temps, la pause, la reprise et la fermeture. Le panneau **Voir les exemples** présente 25 phrases adaptées au foyer et trois de plus si plusieurs pièces sont synchronisées. | Contrôle des phrases contre le modèle généré pour des noms de pièces variés, parcours WPF fictif aux formats normal et compact, changement de sélection et lien vers les logs. |
 | Version 1.7.1 · Prononciation | Une réponse réduite à « suivante » dans le champ du titre pouvait remplacer la file par une recherche. Le pilote demande maintenant de préciser le titre ou la navigation. Les commandes de sourdine et de reprise couvrent davantage de variantes. | Essais de 38 phrases françaises sur trois voix synthétiques à trois débits. Le moteur de transcription local a notamment confondu « mets » et « mais ». Le mot de réveil du PC est testé séparément avec `windows/Tests-Prononciation.ps1` après compilation de l’interface de test. |
 | Version 1.7.1 · Variantes et enchaînements | Des négations et des demandes composées pouvaient déclencher un ordre non souhaité. Le modèle apprend à demander une précision. Le décodeur repère les doubles actions visibles dans le champ libre et tient compte des hésitations, répétitions et homophones. Il ne peut pas retrouver les mots qu’Amazon a omis. | Essais du profileur français, tests de dialogue avec plusieurs pièces fictives, essais de prononciation sur voix de synthèse en mémoire. La transcription locale ne prédit pas la reconnaissance au micro d’un Echo. |

@@ -13,7 +13,7 @@ if ($sdk -notmatch '^(\S+) \[([^\]]+)\]') { throw 'SDK .NET non détecté.' }
 $csc = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
 $source = Join-Path $PSScriptRoot 'app\Deploiement.cs'
 $fichiers = @('pilote/bureau.py','pilote/assistant_alexa.py','pilote/alexa_pc.py','pilote/relais_pc.js',
-    'pilote/pieces_pc.py','pilote/tunnel_pc.py','pilote/journal_pc.py','pilote/journal_alexa.py',
+    'pilote/pieces_pc.py','pilote/tunnel_pc.py','pilote/journal_pc.py','pilote/journal_alexa.py','pilote/guide_vocal.py',
     'pilote/zones_ha.py','pilote/modele_pieces.py','pilote/groupes_pc.py',
     'pilote/commandes_pc.py','pilote/lexique_pc.py','pilote/memoire_pc.py',
     'pilote/options_pc.py','pilote/testeur_vocal.py','pilote/transfert_pc.py',

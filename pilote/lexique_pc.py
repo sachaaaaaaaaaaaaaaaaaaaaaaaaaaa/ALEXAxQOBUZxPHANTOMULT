@@ -13,6 +13,23 @@ RECHERCHES = {
     "Ajouter": ("le titre", "la chanson", "le morceau"),
 }
 
+# Mots isolés pour entrer dans le guide et répondre à une question après
+# ouverture de la skill. Ils ne constituent jamais à eux seuls un ordre audio.
+GUIDE = {
+    "Guide": ("guide-moi", "guide moi", "guide", "mode guidé", "pas à pas",
+              "aide-moi pas à pas", "je veux être guidé", "ouvre le guide"),
+    "GuideEcouter": ("écouter", "écoute", "écouter de la musique", "je veux écouter", "musique"),
+    "GuideTitre": ("titre", "un titre", "le titre", "chanson", "une chanson", "un morceau"),
+    "GuideArtiste": ("artiste", "un artiste", "une artiste", "chanteur", "chanteuse"),
+    "GuideAlbum": ("album", "un album"),
+    "GuidePlaylist": ("playlist", "une playlist", "liste de lecture", "une liste de lecture"),
+    "GuideVolume": ("volume", "le volume", "régler le volume", "changer le volume"),
+    "GuideRetour": ("retour", "revenir", "reviens", "étape précédente"),
+    "GuideRecommencer": ("recommence", "recommencer", "au début", "depuis le début"),
+    "GuideSuite": ("suite", "la suite", "ajouter un mot", "un autre mot"),
+    "GuideAttendre": ("attends", "attendez", "un instant", "laisse-moi du temps"),
+}
+
 # {lieu} devient par exemple « au salon » ou « sur la terrasse ».
 # {origine} devient « du salon » ou « de la terrasse ».
 COMMANDES = {

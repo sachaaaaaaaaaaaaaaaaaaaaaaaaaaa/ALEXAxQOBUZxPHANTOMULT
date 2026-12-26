@@ -4,7 +4,7 @@ import re
 import unittest
 
 from lambda_function import NAMES, Refus
-from lexique_pc import COMMANDES, RECHERCHES
+from lexique_pc import COMMANDES, GUIDE, RECHERCHES
 from modele_pieces import (MODELE, MAX_PIECES_ALEXA, decoder, exemples_commandes,
                            generer, suite_musicale, _lieux, _oral)
 
@@ -232,7 +232,7 @@ class Lexique(unittest.TestCase):
                     self.assertEqual(texte.count("{recherche}"), 1)
                     self.assertEqual(champs, {"recherche"})
         actions = {decoder(i, ["Salon", "Cuisine"])["action"] for _, i in phrases(["Salon", "Cuisine"])}
-        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | {"Transferer", "Choisir", "Preciser"})
+        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | set(GUIDE) | {"Transferer", "Choisir", "Preciser"})
 
     def test_ne_pas_lancer_une_recherche_sur_un_adjectif_isole(self):
         for valeur in ("suivante", "précédent", "suivant au salon", "precedente"):

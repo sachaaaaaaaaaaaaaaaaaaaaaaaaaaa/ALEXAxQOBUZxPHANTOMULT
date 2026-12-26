@@ -22,7 +22,7 @@ namespace StudioMaison
         const int TailleManifeste = 16 * 1024 * 1024;
         static readonly string[] Requis = {
             "pilote/bureau.py", "pilote/assistant_alexa.py", "pilote/alexa_pc.py",
-            "pilote/pieces_pc.py", "pilote/tunnel_pc.py", "pilote/journal_pc.py", "pilote/journal_alexa.py",
+            "pilote/pieces_pc.py", "pilote/tunnel_pc.py", "pilote/journal_pc.py", "pilote/journal_alexa.py", "pilote/guide_vocal.py",
             "pilote/zones_ha.py", "pilote/modele_pieces.py", "pilote/groupes_pc.py",
             "pilote/commandes_pc.py", "pilote/lexique_pc.py", "pilote/memoire_pc.py",
             "pilote/options_pc.py", "pilote/testeur_vocal.py", "pilote/transfert_pc.py",

@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from lambda_function import NAMES, Refus
-from lexique_pc import A_PRECISER, COMMANDES, RECHERCHES, recherches, variantes
+from lexique_pc import A_PRECISER, COMMANDES, GUIDE, RECHERCHES, recherches, variantes
 from pieces_pc import cle_nom, nom_piece, resume_pieces
 
 
@@ -192,13 +192,22 @@ def generer(zones, raccourcis=None):
     langue = modele["interactionModel"]["languageModel"]
     sorties = [i for i in langue["intents"] if i["name"].startswith("AMAZON.")]
     expressions = set()
+    for nom in ("AMAZON.YesIntent", "AMAZON.NoIntent", "AMAZON.RepeatIntent"):
+        if not any(i["name"] == nom for i in sorties):
+            sorties.append(dict(name=nom, samples=[]))
+    for action, exemples in GUIDE.items():
+        _ajouter(sorties, expressions, action + "Ici", exemples)
     langue["types"] = [dict(name="STUDIO_PIECE", values=[
         dict(id=suffixe, name={"value": _oral(zone)}) for suffixe, zone in sorted(pieces.items())
     ])]
+    # Réserver la place des 50 raccourcis et des réponses courtes du guide
+    # sous la limite de 250 intentions, même avec 20 pièces synchronisées.
+    pause_partagee = len(pieces) > 18
     for suffixe, zone in pieces.items():
         lieux = _lieux(zone)
-        _ajouter(sorties, expressions, "Pause" + suffixe,
-                 (s for lieu, origine in lieux for s in variantes("Pause", lieu, origine)))
+        if not pause_partagee:
+            _ajouter(sorties, expressions, "Pause" + suffixe,
+                     (s for lieu, origine in lieux for s in variantes("Pause", lieu, origine)))
         for action in RECHERCHES:
             _ajouter(sorties, expressions, action + suffixe,
                      (s for lieu, _ in lieux for s in recherches(action, lieu)))
@@ -229,6 +238,9 @@ def generer(zones, raccourcis=None):
             _ajouter(sorties, expressions, action + "Piece",
                      (s for lieu, origine in paires for s in variantes(action, lieu, origine)))
         _ajouter(sorties, expressions, action + "Ici", variantes(action, "", ""))
+        if action == "Pause" and pause_partagee:
+            _ajouter(sorties, expressions, "PausePiece",
+                     (s for lieu, origine in paires for s in variantes("Pause", lieu, origine)))
     for action in RECHERCHES:
         phrases = list(recherches(action, ""))
         if action in ("Titre", "Artiste", "Album", "Playlist"):
@@ -615,7 +627,7 @@ def decoder(intention, zones):
     dedie = False
     if nom.endswith("Ici"):
         action = nom[:-3]
-        if action not in COMMANDES and action not in RECHERCHES and action not in ("Transferer", "Preciser"):
+        if action not in GUIDE and action not in COMMANDES and action not in RECHERCHES and action not in ("Transferer", "Preciser"):
             raise Refus(_INVALIDE)
     elif nom.endswith("Partout"):
         action = nom[:-7]

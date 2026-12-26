@@ -120,7 +120,7 @@ namespace StudioMaison
             aide.HorizontalContentAlignment=HorizontalAlignment.Left;aide.Background=Brushes.Transparent;aide.BorderThickness=new Thickness(0);
             aide.Padding=M(12,9,10,9);bas.Children.Add(aide);
             bas.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(3,14,3,14)});
-            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.7.1",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
+            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.8",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
             var nav=P();nav.Margin=M(13,0,10,0);
             foreach(int i in new[]{0,1,5,7,8,9,12,10,2,11,6,3,4,14,13}){
                 if(i==7||i==2)nav.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(9,6,10,7)});

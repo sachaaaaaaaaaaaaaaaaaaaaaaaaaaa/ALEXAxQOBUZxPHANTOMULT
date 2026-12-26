@@ -17,6 +17,7 @@ namespace StudioMaison
         public bool Profil;
         public bool Relais;
         public string Intention;
+        public Etat ConversationEnregistree;
         public readonly List<string> Options=new List<string>();
         public string[] Zones;
         public bool Groupe;
@@ -59,6 +60,7 @@ namespace StudioMaison
             Appels.Add(action);
             var args=data==null?new Etat():Etat.Parser(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data));
             if(action=="journal")return Task.FromResult(ErreurLogs?Etat.Echec("Lecture indisponible"):Journal(args));
+            if(action=="conversation")ConversationEnregistree=args;
             if(action=="option")Options.Add(args.Lire("operation"));
             if(action=="diagnostic_alexa")return Task.FromResult(new Etat{
                 {"ok",true},{"active",true},{"autorise",true},{"geree",true},{"skill","amzn1.ask.skill.exemple"},
@@ -108,7 +110,7 @@ namespace StudioMaison
                     new Etat{{"groupe","File et favoris"},{"action","Ajouter à la file"},{"phrase","ajoute au salon le titre get lucky"}},
                     new Etat{{"groupe","Minuterie"},{"action","Annuler la minuterie"},{"phrase","annule la minuterie au salon"}},
                     new Etat{{"groupe","Plusieurs pièces"},{"action","Toutes les pièces"},{"phrase","joue partout le titre get lucky"}}}},
-                {"conversation",new Etat{{"enchainer",true},{"mode","attenuation"},{"reduction",60},
+                {"conversation",ConversationEnregistree??new Etat{{"enchainer",true},{"mode","attenuation"},{"reduction",60},
                     {"reprise",true},{"delai",2},{"zones",new[]{"Salon","Cuisine"}}}},
                 {"echos",new[]{new Etat{{"cle","demo"},{"nom","Echo du salon"},{"zone","Salon"},{"valide",true}}}},
                 {"actions_raccourcis",new[]{
@@ -226,9 +228,21 @@ namespace StudioMaison
                 int appelsAvantGuide=services.Appels.Count;
                 bool TexteGuide(string contenu)=>Elements<TextBlock>(this).Any(t=>t.Text.Contains(contenu));
                 Cliquer("Voir les exemples");capture("guide-vocal");
-                if(!TexteGuide("Alexa, ouvre Studio Maison")||!TexteGuide("quel est le titre en cours au salon")||
-                   !TexteGuide("arrête la musique au salon")||!TexteGuide("« Stop » seul"))
-                    throw new Exception("Parcours vocal incomplet.");
+                var aideVocale=Elements<Border>(this).Single(b=>AutomationProperties.GetName(b)=="Guide des actions vocales");
+                bool TexteAction(string mot)=>Elements<TextBlock>(aideVocale).Any(t=>t.Text.Contains(mot));
+                if(!TexteAction("Fiche à imprimer")||!TexteAction("guide-moi")||!TexteAction("« suite »")||!TexteAction("« oui »")||
+                   !TexteAction("« non »")||!TexteAction("« attends »")||!TexteAction("5 minutes")||
+                   TexteAction("Get Lucky")||TexteAction("Daft Punk")||TexteAction("au salon"))
+                    throw new Exception("Guide pas à pas incomplet ou lié à une chanson ou à une pièce.");
+                Cliquer("Contrôler la lecture");UpdateLayout();
+                if(!TexteAction("« reprendre »")||!TexteAction("« arrête la musique »")||TexteAction("« suite »"))
+                    throw new Exception("Aide à la reprise absente.");
+                Cliquer("Changer de titre");UpdateLayout();
+                if(!TexteAction("« suivant »")||!TexteAction("« précédent »"))throw new Exception("Navigation vocale absente.");
+                Cliquer("Volume");actualiserVue();UpdateLayout();
+                if(!TexteAction("plafond"))throw new Exception("Aide au volume absente après actualisation.");
+                Cliquer("Écouter");UpdateLayout();
+                if(!TexteAction("« suite »"))throw new Exception("Étapes pour dicter un nom absentes.");
                 var theme=Elements<ComboBox>(this).Single(c=>AutomationProperties.GetName(c)=="Thème des exemples");
                 theme.SelectedItem="Volume et son";actualiserVue();UpdateLayout();
                 if(!TexteGuide("coupe le son au salon")||theme.SelectedItem as string!="Volume et son")
@@ -241,6 +255,34 @@ namespace StudioMaison
                 if(TexteGuide("Premiers pas à la voix")||!TexteGuide("Avant la synchronisation"))
                     throw new Exception("Exemples présentés pour une sélection non synchronisée.");
                 if(services.Appels.Count!=appelsAvantGuide)throw new Exception("Ouverture du guide avec appel au foyer.");
+                Aller(7);Cliquer("Voir les exemples");Cliquer("Régler le mode pas à pas");UpdateLayout();
+                string ModeGuide()=>Elements<Button>(this).Select(b=>new{nom=AutomationProperties.GetName(b),statut=AutomationProperties.GetItemStatus(b)})
+                    .Single(b=>(b.nom=="Sur demande"||b.nom=="Automatique")&&b.statut=="Sélectionné").nom;
+                if(vue!=8||!services.Relais||modificationsConversation||ModeGuide()!="Sur demande")
+                    throw new Exception("Anciennes préférences de conversation modifiées.");
+                Cliquer("Automatique");actualiserVue();UpdateLayout();
+                if(ModeGuide()!="Automatique"||!modificationsConversation||services.ConversationEnregistree!=null)
+                    throw new Exception("Modification provisoire du mode pas à pas incorrecte.");
+                Cliquer("Annuler");
+                if(modificationsConversation||ModeGuide()!="Sur demande")throw new Exception("Annulation du guide impossible.");
+                Cliquer("Automatique");Cliquer("Enregistrer les réglages");
+                var sauvegarde=services.ConversationEnregistree;
+                if(sauvegarde==null||!sauvegarde.Oui("pas_a_pas")||!sauvegarde.Oui("enchainer")||
+                   sauvegarde.Lire("mode")!="attenuation"||!sauvegarde.Oui("reprise")||sauvegarde.Nombre("delai")!=2||
+                   sauvegarde.Nombre("reduction")!=60||sauvegarde.Liste("zones").Count()!=2||modificationsConversation)
+                    throw new Exception("Le guide a altéré les paramètres de conversation.");
+                Aller(8);capture("mode-pas-a-pas");
+                if(ModeGuide()!="Automatique")throw new Exception("Le mode n’a pas été conservé.");
+                Aller(7);Cliquer("Voir les exemples");UpdateLayout();
+                if(!TexteGuide("Le guide démarre automatiquement"))throw new Exception("Le guide ignore le démarrage automatique.");
+                Cliquer("Régler le mode pas à pas");
+                Cliquer("Enchaîner les commandes");Cliquer("Enregistrer les réglages");
+                if(!services.ConversationEnregistree.Oui("pas_a_pas")||services.ConversationEnregistree.Oui("enchainer"))
+                    throw new Exception("Le guide ne doit pas nécessiter l’enchaînement des commandes.");
+                Cliquer("Enchaîner les commandes");
+                Cliquer("Sur demande");Cliquer("Enregistrer les réglages");
+                if(services.ConversationEnregistree.Oui("pas_a_pas")||!services.ConversationEnregistree.Oui("enchainer"))
+                    throw new Exception("Impossible de désactiver le guide indépendamment de l’enchaînement.");
                 Aller(7);Cliquer("Voir les exemples");Cliquer("Ouvrir les logs");
                 if(vue!=14)throw new Exception("Journal du guide inaccessible.");
                 services.Relais=false;ChangerEtat(services.Appel("etat").Result);

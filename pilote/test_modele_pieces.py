@@ -109,6 +109,17 @@ class TestModele(unittest.TestCase):
         with self.assertRaisesRegex(Refus, "20 pièces"):
             generer(zones + ["Salon"])
 
+    def test_guide_et_pause_dans_un_grand_foyer(self):
+        for nombre in (18, 19, 20):
+            zones = [f"Chambre {i+1}" for i in range(nombre)]
+            par_nom = {i["name"]: i for i in intentions(zones)}
+            self.assertIn("guide-moi", par_nom["GuideIci"]["samples"])
+            self.assertLessEqual(len(par_nom) + 50, 250)
+            if nombre > 18:
+                self.assertIn("pause dans la {zone}", par_nom["PausePiece"]["samples"])
+                ordre = decoder({"name": "PausePiece", "slots": {"zone": {"value": "chambre trois"}}}, zones)
+                self.assertEqual((ordre["zone"], ordre["action"]), ("Chambre 3", "Pause"))
+
     def test_refus_ambiguites_et_anciennes_commandes(self):
         for zones in ([], None, [" "], ["Entrée", "entree"], ["Chambre 1", "Chambre un"],
                       ["  Salon"], ["{recherche}"], ["Bureau", "Le bureau"]):

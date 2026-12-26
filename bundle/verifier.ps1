@@ -146,6 +146,7 @@ assert callable(groupes_pc.commande_groupe)
 assert tunnel_pc.etat_tunnel({}) == {"fixe": False, "hote": ""}
 assert bureau.executer({"action":"bilan"})["pret"] is False
 app = Path.cwd()
+assert (app/"output/pdf/Studio-Maison-Pas-a-pas.pdf").read_bytes().startswith(b"%PDF-")
 assert sys.flags.isolated and Path(sys.executable) == app/"runtime/python/python.exe"
 assert (app/"runtime/python/pythonw.exe").is_file()
 assert all(shutil.which(n) is None for n in ("python","py","node","ask"))
@@ -160,7 +161,10 @@ assert not assistant_alexa.profil_present()
 cas = alexa_console.corpus()
 assert len(cas) == 182 and {n for _,n,_,_ in cas} == set(lambda_function.NAMES)
 assert simulation.Simulation().run("joue au salon le titre essai")["ok"]
-import journal_pc, journal_alexa, tempfile
+import journal_pc, journal_alexa, guide_vocal, tempfile
+assert not dialogue_pc.etat_dialogue({})["conversation"]["pas_a_pas"]
+assert modele_pieces.decoder({"name":"GuideIci"}, zones)["action"] == "Guide"
+assert "GuideIci" in [i["name"] for i in personnalise["languageModel"]["intents"]]
 with tempfile.TemporaryDirectory(dir=os.environ["TEMP"]) as dossier:
     os.environ["LOCALAPPDATA"] = dossier
     profil = dict(serveur="serveur-test", skill="skill-test", qobuz="qobuz-test", compte="a"*64)

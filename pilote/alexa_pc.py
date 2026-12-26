@@ -17,17 +17,19 @@ from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
                           dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
 from console_pc import associer, associer_apres_liaison, changer_service, restaurer, sonde_en_cours
 from controle_pc import commande_pc
-from dialogue_pc import CHOIX_EXPIRE, contexte_dialogue, lier_dialogue, observer_echo, prendre_piece, retenir_piece
+from dialogue_pc import (CHOIX_EXPIRE, GUIDE_EXPIRE, contexte_dialogue, lier_dialogue, observer_echo,
+                         oublier_guide, prendre_guide, prendre_piece, retenir_guide, retenir_piece, suspendre_guide)
+import guide_vocal
 from interruption_pc import ouvrir, prolonger, terminer, annuler as priorite_utilisateur
 from lambda_function import MEDIA, NAMES, Refus
-from modele_pieces import QUESTION_MUSIQUE, exemple, resoudre, zones_actives
+from modele_pieces import QUESTION_MUSIQUE, resoudre, zones_actives
 from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
 from pieces_pc import commande_pieces
 from journal_pc import noter, suivi
 from journal_alexa import evenement_relais, traiter_avec_journal
 
 
-ACCUEIL = "Studio Maison est prêt. Dites, joue au salon le titre Get Lucky de Daft Punk."
+ACCUEIL = "Studio Maison est prêt. Que voulez-vous faire ? Pour avancer pas à pas, dites guide-moi."
 FERMER = {"AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"}
 
 
@@ -39,12 +41,9 @@ def repondre(texte, ouvert=False, relance=True):
 
 
 def _accueil(profil):
-    zones = zones_actives(profil)
-    if "Salon" in zones:
-        return ACCUEIL
-    if not zones:
+    if not zones_actives(profil):
         return "Studio Maison est prêt. Synchronisez vos pièces dans Commandes Alexa sur le PC."
-    return f"Studio Maison est prêt. Dites, {exemple(zones[0])}."
+    return ACCUEIL
 
 
 def _reference(demande, champ):
@@ -65,6 +64,14 @@ def _ouvrir_dialogue(profil, session, appareil, reglages, piece_echo):
         zones = [piece_echo] if piece_echo in zones else []
     if zones and reglages["mode"] != "aucun":
         ouvrir(profil, session, zones, reglages)
+    if profil.get("modele_alexa") and zones_actives(profil):
+        precedent = prendre_guide(profil, session, appareil, reouvrir=True)
+        if precedent and precedent is not GUIDE_EXPIRE:
+            phase = precedent["phase"].removeprefix("reprise_")
+            etape = dict(precedent, phase="reprise_" + phase)
+            return _question_guide(profil, session, appareil, etape, lancement=True)
+        if reglages.get("pas_a_pas"):
+            return _question_guide(profil, session, appareil, guide_vocal.commencer(profil), lancement=True)
     texte = "Studio Maison est prêt." if reglages["enchainer"] else _accueil(profil)
     return repondre(texte, ouvert=True, relance=not reglages["enchainer"])
 
@@ -77,17 +84,63 @@ def _demander_musique(profil, session, appareil, zone, categorie=None):
     question = {"Titre": "Quel titre ?", "Artiste": "Quel artiste ?",
                 "Album": "Quel album ?", "Playlist": "Quelle playlist ?"}.get(categorie, QUESTION_MUSIQUE)
     resultat = repondre(f"{zone}. {question}", ouvert=True, relance=False)
-    resultat["response"]["directives"] = [{
+    resultat["response"]["directives"] = _ecouter_reponse()
+    return resultat
+
+
+def _ecouter_reponse():
+    return [{
         "type": "Dialog.ElicitSlot", "slotToElicit": "recherche",
         "updatedIntent": {"name": "MusiqueIci", "confirmationStatus": "NONE",
                           "slots": {"recherche": {"name": "recherche", "confirmationStatus": "NONE"}}}
     }]
+
+
+def _question_guide(profil, session, appareil, etape, avant="", *, lancement=False):
+    texte = guide_vocal.question(profil, etape)
+    retenir_guide(profil, session, appareil, etape)
+    noter("Dialogue", "Guide pas à pas", etape["phase"])
+    resultat = repondre((avant + " " + texte).strip(), ouvert=True)
+    resultat["response"]["reprompt"]["outputSpeech"]["text"] = texte
+    # Une ouverture n'est pas encore une intention. Le premier mot doit
+    # pouvoir être reconnu par le modèle, sans directive de dialogue.
+    if not lancement:
+        resultat["response"]["directives"] = _ecouter_reponse()
     return resultat
+
+
+def _guider(profil, session, appareil, etape, intention, enchainer, retour, signal):
+    if etape is GUIDE_EXPIRE:
+        return retour("La demande a expiré. Dites guide-moi pour recommencer.")
+    suivant, intro = guide_vocal.avancer(profil, etape, intention)
+    if suivant.get("phase") == "fin":
+        return retour(intro, fermer=True)
+    if suivant.get("phase") == "attendre":
+        if appareil:
+            retenir_guide(profil, session, appareil, etape)
+            suspendre_guide(profil, session, appareil, explicite=True)
+            return retour("D’accord. Rouvrez Studio Maison sur cet appareil dans les cinq minutes.", fermer=True)
+        return _question_guide(profil, session, appareil, etape,
+                               "Je ne peux pas garder votre demande après la fermeture sur cet appareil.")
+    if "phase" in suivant:
+        return _question_guide(profil, session, appareil, suivant, intro)
+    # La confirmation a été retirée sous verrou avant l'ordre. Ne jamais la
+    # reconstituer, même après un refus du lecteur ou une réponse tardive.
+    noter("Dialogue", "Choix confirmé", suivant["action"])
+    try:
+        message = _executer_decision(profil, suivant, signal)
+    except (Refus, ErreurPC) as exc:
+        noter("Dialogue", "Commande guidée non confirmée", niveau="alerte")
+        message = str(exc)
+    if not enchainer:
+        return retour(message, fermer=True)
+    suite = dict(phase="action", zone=suivant["zone"], action="", valeur="")
+    return _question_guide(profil, session, appareil, suite, message)
 
 
 def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
                        session=None, appareil=None, attente=None):
-    from commandes_pc import executer_voix, modele_actuel
+    from commandes_pc import modele_actuel
     from modele_pieces import decoder, suite_musicale
     if not modele_actuel(profil):
         raise Refus("Vérifiez les pièces du foyer dans Commandes Alexa.")
@@ -124,6 +177,11 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
             raise Refus("Réassociez cet Echo dans Conversation ou nommez la pièce.")
         ordre["zone"] = piece_echo
         noter("Dialogue", "Pièce de l’Echo", prive=piece_echo)
+    return _executer_decision(profil, ordre, lecture_envoyee)
+
+
+def _executer_decision(profil, ordre, lecture_envoyee):
+    from commandes_pc import executer_voix
     noter("Dialogue", "Commande décodée", ordre["action"], prive=ordre.get("valeur"))
     if ordre["action"] == "AnnulerMinuterie":
         return executer_voix(None, profil, ordre)
@@ -184,6 +242,12 @@ def _traiter_autorise(profil, demande, signaler_lecture):
         if demande.get("type") == "SessionEndedRequest":
             if session:
                 terminer(profil, session)
+                if profil.get("modele_alexa"):
+                    if demande.get("raison") in ("USER_INITIATED", "ERROR"):
+                        oublier_guide(profil, session, appareil,
+                                      conserver_attente=demande.get("raison") == "USER_INITIATED")
+                    else:
+                        suspendre_guide(profil, session, appareil)
             return {"version": "1.0", "response": {}}
         reglages, piece_echo = contexte_dialogue(profil, appareil) if session else (None, None)
         enchainer = bool(reglages and reglages["enchainer"])
@@ -194,11 +258,27 @@ def _traiter_autorise(profil, demande, signaler_lecture):
         if demande.get("type") != "IntentRequest":
             return retour("Demande non reconnue.", fermer=True)
         if nom in FERMER:
+            if session and profil.get("modele_alexa"):
+                oublier_guide(profil, session, appareil)
             return retour("À bientôt.", fermer=True)
+        guide = prendre_guide(profil, session, appareil) if session and profil.get("modele_alexa") else None
         if session:
             prolonger(profil, session)
+        signal = (lambda: signaler_lecture(enchainer)) if signaler_lecture is not None else None
+        if guide is not None:
+            return _guider(profil, session, appareil, guide, intention, enchainer, retour, signal)
+        mot = guide_vocal.mot_guide(intention) if nom != "MusiqueIci" or intention.get("slots") else ""
+        if mot == "Guide":
+            if not session or not profil.get("modele_alexa"):
+                return retour("Ouvrez Studio Maison après avoir synchronisé les pièces.")
+            return _question_guide(profil, session, appareil, guide_vocal.commencer(profil),
+                                   "Je vous guide. Un mot suffit.")
+        if mot == "confirmation" and not attente:
+            return retour("Aucune demande à confirmer. Dites guide-moi pour commencer.")
+        if not attente and (mot.startswith("Guide") or nom == "AMAZON.RepeatIntent"):
+            return repondre("Pour avancer pas à pas, dites guide-moi.", ouvert=True)
         if nom == "AMAZON.HelpIntent":
-            return repondre("Dites le nom d’une pièce, puis ce que vous voulez écouter. "
+            return repondre("Pour avancer pas à pas, dites guide-moi. Sinon, dites la pièce et ce que vous voulez écouter. "
                             "Dites pause pour suspendre la musique, ou stop pour fermer la conversation.",
                             ouvert=True, relance=not enchainer)
         if not isinstance(nom, str) or nom.startswith("AMAZON."):
@@ -208,7 +288,6 @@ def _traiter_autorise(profil, demande, signaler_lecture):
                 return repondre("Je n’ai pas compris la commande. Dites par exemple pause, ou quel est le titre en cours.", ouvert=True, relance=False)
             return repondre(_accueil(profil), ouvert=True, relance=not enchainer)
         if (profil.get("modele_alexa") or {}).get("version") in ("1.3", "1.4"):
-            signal = (lambda: signaler_lecture(enchainer)) if signaler_lecture is not None else None
             resultat = _commande_dialogue(profil, intention, piece_echo, signal, session=session,
                                           appareil=appareil, attente=attente)
             return resultat if isinstance(resultat, dict) else retour(resultat)

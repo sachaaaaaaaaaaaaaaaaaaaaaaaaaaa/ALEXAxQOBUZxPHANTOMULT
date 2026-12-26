@@ -98,8 +98,18 @@ namespace StudioMaison
             var choix=new Dictionary<string,Button>();
             var modes=new Dictionary<string,Button>();
             string mode="aucun";
-            bool enchainer=false,reprise=false;
+            bool enchainer=false,reprise=false,pasAPas=false;
             Action miseAJour=null;
+            var demandeGuide=Bouton("Sur demande",()=>{pasAPas=false;miseAJour();});
+            var autoGuide=Bouton("Automatique",()=>{pasAPas=true;miseAJour();});
+            AutomationProperties.SetHelpText(demandeGuide,"Ouvrez Studio Maison puis dites « guide-moi » pour lancer le guide.");
+            AutomationProperties.SetHelpText(autoGuide,"Démarrer le guide à chaque ouverture de Studio Maison.");
+            var choixGuide=H(demandeGuide,Trou(8),autoGuide);
+            AutomationProperties.SetName(choixGuide,"Mode pas à pas");
+            var conseilGuide=T("",15,Gris);
+            AutomationProperties.SetLiveSetting(conseilGuide,AutomationLiveSetting.Polite);
+            var synchronisation=Aide("Synchronisez les pièces dans Commandes Alexa pour utiliser le guide vocal.",true);
+            synchronisation.Margin=M(0,9);
             var dialogue=Bouton("Enchaîner les commandes",()=>{enchainer=!enchainer;miseAJour();});
             var restaurer=Bouton("Reprise automatique",()=>{reprise=!reprise;miseAJour();});
             var reduction=new Slider{Minimum=20,Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,
@@ -144,6 +154,7 @@ namespace StudioMaison
             int Pourcentage()=>(int)Math.Round(reduction.Value);
             string[] Selection()=>pieces.Where(retenues.Contains).ToArray();
             void Charger(){
+                pasAPas=initial.Oui("pas_a_pas");
                 enchainer=initial.Oui("enchainer");
                 mode=modes.ContainsKey(initial.Lire("mode"))?initial.Lire("mode"):"aucun";
                 reprise=!initial.ContainsKey("reprise")||initial.Oui("reprise");
@@ -158,11 +169,18 @@ namespace StudioMaison
                 bool interruption=mode!="aucun";
                 bool invalide=interruption&&retenues.Count==0;
                 bool changement=!etat.Oui("profil")||sorties!=affectationsAffichees;
-                modificationsConversation=enchainer!=initial.Oui("enchainer")||
+                modificationsConversation=pasAPas!=initial.Oui("pas_a_pas")||enchainer!=initial.Oui("enchainer")||
                     mode!=(initial.ContainsKey("mode")?initial.Lire("mode"):"aucun")||
                     reprise!=(!initial.ContainsKey("reprise")||initial.Oui("reprise"))||
                     Pourcentage()!=initial.Nombre("reduction",60)||delai.SelectedIndex!=initial.Nombre("delai",2)||
                     !retenues.SetEquals(selectionInitiale);
+                SelectionConversation(demandeGuide,!pasAPas);
+                SelectionConversation(autoGuide,pasAPas);
+                conseilGuide.Text=pasAPas?
+                    "Le guide démarre à chaque ouverture de Studio Maison.":
+                    "Ouvrez Studio Maison puis dites « guide-moi » quand vous souhaitez être guidé.";
+                synchronisation.Visibility=etat.Oui("modele_actuel")&&!etat.Oui("actualiser_modele")?
+                    Visibility.Collapsed:Visibility.Visible;
                 InterrupteurConversation(dialogue,enchainer);
                 InterrupteurConversation(restaurer,reprise,true);
                 foreach(var m in modes)SelectionConversation(m.Value,m.Key==mode);
@@ -183,7 +201,7 @@ namespace StudioMaison
             void Enregistrer(){
                 Actualiser();
                 if(!enregistrer.IsEnabled)return;
-                var demande=new {enchainer,mode,reduction=Pourcentage(),reprise,delai=delai.SelectedIndex,zones=Selection()};
+                var demande=new {pas_a_pas=pasAPas,enchainer,mode,reduction=Pourcentage(),reprise,delai=delai.SelectedIndex,zones=Selection()};
                 _=ActionLocale("Enregistrement des réglages de conversation…",
                     ()=>service.Appel("conversation",demande,25),r=>{
                         if(!r.Oui("ok")||!r.TryGetValue("conversation",out var valeur)||!(valeur is IDictionary<string,object> d))return;
@@ -195,8 +213,11 @@ namespace StudioMaison
             delai.SelectionChanged+=(s,e)=>Actualiser();
             reduction.ValueChanged+=(s,e)=>Actualiser();
             actualiserVue+=Actualiser;
-            return Boite(P(Duo(P(T("Enchaîner les commandes",19,Encre,650),Trou(0,5),
-                    T("Dites « Alexa, Studio Maison », puis votre commande. Alexa peut écouter la suivante pendant quelques secondes.",14,Gris)),dialogue),
+            return Boite(P(Duo(T("Mode pas à pas",19,Encre,650),choixGuide),
+                Trou(0,6),T("Alexa pose une question à la fois et attend votre « oui » avant d’agir.",15,Encre),
+                Trou(0,4),conseilGuide,synchronisation,
+                Filet(),Duo(P(T("Enchaîner les commandes",17,Encre,650),Trou(0,5),
+                    T("Après une commande terminée, Alexa écoute la suivante pendant quelques secondes. Le guide fonctionne aussi sans cette option.",14,Gris)),dialogue),
                 Filet(),Duo(T("Pendant la conversation",16,Encre,650),groupe),Trou(0,7),
                 T("La musique réagit à l’ouverture de Studio Maison. Pour détecter le mot « Alexa » avec le micro du PC, utilisez Écoute locale.",14,Gris),
                 baisse,zoneChoix,Filet(),Duo(statut,H(annuler,Trou(8),enregistrer))));

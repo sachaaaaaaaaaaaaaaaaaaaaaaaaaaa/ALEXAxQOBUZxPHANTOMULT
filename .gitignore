@@ -49,3 +49,5 @@ Thumbs.db
 dist/
 bundle/obj/
 bundle/bin/
+# Aperçus de contrôle avant impression
+tmp/pdfs/

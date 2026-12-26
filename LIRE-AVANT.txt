@@ -1,11 +1,11 @@
-﻿STUDIO MAISON 1.7.1   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.8   /   Windows 10 ou 11 x64
 
 Mise à jour d’un foyer existant
 
-Depuis la 1.6, ouvrez Mises à jour puis Vérifier maintenant, Télécharger
-et Installer et redémarrer. Les associations sont conservées.
+Utilisez l’EXE 1.8 pour le mode pas à pas. Fermez la fenêtre et arrêtez
+le relais avant une mise à jour manuelle. Les associations sont conservées.
 Arrêtez le relais, synchronisez la sélection dans Commandes Alexa
-puis redémarrez le relais pour utiliser le modèle vocal de la 1.7.1.
+puis redémarrez le relais pour utiliser le modèle vocal de la 1.8.
 Dans Logs, activez « Détails 30 min » avant de reproduire une conversation.
 Figez la liste, cliquez sur une ligne et isolez sa session. L’export technique
 exclut les textes privés. Le bouton Effacer vide les logs de ce foyer.
@@ -18,16 +18,23 @@ Pour les versions suivantes, choisissez Mises à jour puis Vérifier maintenant,
 Télécharger et Installer et redémarrer. Les vérifications automatiques sont
 facultatives. Le programme contrôle les empreintes, l’EXE reste non signé.
 
-Premier essai vocal
+Premiers pas à la voix
 
-Dans Commandes Alexa, ouvrez « Voir les exemples ».
-Dites « Alexa, ouvre Studio Maison ». Attendez, puis demandez
-« Quel est le titre en cours au salon ? ». Adaptez le nom de la pièce.
-Activez « Enchaîner les commandes » dans Conversation. Dites « Salon »,
-attendez la question, puis « Le titre Get Lucky » à faible volume.
-Pour suspendre la musique, dites « Mets en pause au salon ».
-Attendez la réponse avant de dire « Reprends la musique au salon ».
-« Arrête la musique au salon » arrête le lecteur. « Stop » ferme le dialogue.
+Choisissez une action dans Commandes Alexa → Voir les exemples.
+Ouvrez Studio Maison puis dites « guide-moi ».
+Attendez chaque question avant de donner un mot ou une réponse courte.
+Pour écouter, choisissez le type de musique et donnez le nom.
+Dites « suite » pour ajouter un mot. Le guide relit le nom complet.
+Pour suspendre, reprendre ou changer le volume, dites l’action désirée.
+Dites « oui » pour confirmer ou « non » pour corriger.
+« Répète » redonne la question. « Retour » revient en arrière.
+« Attends » garde l’étape cinq minutes sur le même Echo reconnu.
+« Stop » ferme le dialogue. « Arrête la musique » arrête la lecture
+après confirmation dans le guide.
+
+Sur demande est le réglage initial dans Conversation → Mode pas à pas.
+Le mode Automatique guide dès l’ouverture. Enregistrez le réglage choisi.
+Le nouveau modèle français doit être synchronisé une fois par foyer.
 
 Installation avec StudioMaison.exe
 
