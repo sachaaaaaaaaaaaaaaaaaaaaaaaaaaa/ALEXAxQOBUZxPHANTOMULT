@@ -19,7 +19,7 @@ _LIBELLES = {
     "RepeterFile": "Répéter la file", "FinRepetition": "Fin de la répétition", "Muet": "Sourdine",
     "Son": "Rétablir le son", "Info": "Titre en cours", "Favori": "Favori", "Ajouter": "Ajout à la file",
     "Minuterie": "Arrêt différé", "AnnulerMinuterie": "Annuler la minuterie", "Transferer": "Transfert",
-    "Choisir": "Choix de la pièce",
+    "Choisir": "Choix de la pièce", "Preciser": "Demande de précision sans action",
 }
 _SLOTS = ("recherche", "niveau", "minutes", "zone", "destination")
 _SYNCHRO = "Synchronisez les pièces dans Commandes Alexa avec cette version de Studio Maison."

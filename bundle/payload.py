@@ -68,7 +68,8 @@ SOURCES = {
              "test-vocal.png", "options-lecture.png", "conversation.png",
              "raccourcis.png", "ecoute-locale.png", "installation-alexa.png",
              "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png",
-             "options-foyer.png", "mises-a-jour.png", "logs.png", "logs-conversation.png"),
+             "options-foyer.png", "mises-a-jour.png", "logs.png", "logs-conversation.png",
+             "guide-vocal.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

@@ -11,7 +11,7 @@ namespace StudioMaison
 {
     internal sealed partial class Bureau
     {
-        private UIElement TestVocal(FrameworkElement configuration){
+        private UIElement TestVocal(FrameworkElement configuration,List<CheckBox> pieces){
             var introduction=T("",14,Gris);
             var progression=new ProgressBar{Minimum=0,Maximum=1,Height=5,Foreground=B(Vert),Background=B(Menthe),BorderThickness=new Thickness(0)};
             AutomationProperties.SetName(progression,"Progression du test Alexa");
@@ -30,6 +30,11 @@ namespace StudioMaison
             bilanTest.Visibility=Visibility.Collapsed;
             var exemples=P();
             exemples.Visibility=Visibility.Collapsed;
+            string guideAffiche=null;
+            foreach(var piece in pieces){
+                piece.Checked+=(s,e)=>ActualiserGuide();
+                piece.Unchecked+=(s,e)=>ActualiserGuide();
+            }
             ouvrir=Lien("Voir les exemples",()=>MontrerExemples(exemples.Visibility!=Visibility.Visible),"book");
             ouvrir.HorizontalAlignment=HorizontalAlignment.Left;
             lancer=Bouton("Tester les phrases",()=>_=Tester(),true,"pulse");
@@ -55,14 +60,30 @@ namespace StudioMaison
                 arreter.IsEnabled=actif&&!interrompre;
                 configuration.IsEnabled=!actif;
                 ouvrir.IsEnabled=!actif;
+                ActualiserGuide();
             }
             void MontrerExemples(bool montrer){
                 exemples.Children.Clear();
+                guideAffiche=null;
                 exemples.Visibility=montrer?Visibility.Visible:Visibility.Collapsed;
                 string texte=montrer?"Masquer les exemples":"Voir les exemples";
                 ouvrir.Content=H(I("book",17),Trou(9),Ligne(texte,14,Vert,600));
                 AutomationProperties.SetName(ouvrir,texte);
-                if(montrer)exemples.Children.Add(ExemplesVocaux());
+                ActualiserGuide();
+            }
+            void ActualiserGuide(){
+                if(exemples.Visibility!=Visibility.Visible)return;
+                var actives=etat.Liste("zones_alexa").OfType<string>().ToArray();
+                bool pret=actives.Length>0&&etat.Oui("modele_actuel")&&!etat.Oui("actualiser_modele")&&
+                    actives.SequenceEqual(pieces.Where(c=>c.IsChecked==true).Select(c=>(string)c.Tag));
+                // Ne pas perdre le thème choisi à chaque actualisation du foyer.
+                string cle=pret?String.Join("\n",actives):"";
+                if(guideAffiche==cle)return;
+                guideAffiche=cle;
+                exemples.Children.Clear();
+                exemples.Children.Add(pret?ExemplesVocaux():Aide(
+                    "Cochez vos pièces, arrêtez le relais et synchronisez la sélection pour afficher les exemples adaptés. " +
+                    "Avant la synchronisation, évitez de dire un nom de pièce seul.",true));
             }
             void AfficherLignes(){
                 lignes.Children.Clear();
@@ -156,24 +177,53 @@ namespace StudioMaison
         }
 
         private UIElement ExemplesVocaux(){
-            var exemples=etat.Liste("exemples_commandes").OfType<IDictionary<string,object>>().Select(e=>new Etat(e)).ToList();
+            var exemples=etat.Liste("exemples_commandes").OfType<IDictionary<string,object>>().Select(e=>new Etat(e)).ToArray();
+            string Phrase(string action)=>exemples.FirstOrDefault(e=>e.Lire("action")==action)?.Lire("phrase");
+            string piece=Phrase("Choisir la pièce"),titre=Phrase("Titre"),info=Phrase("Titre en cours"),
+                pause=Phrase("Pause"),reprendre=Phrase("Reprendre"),arret=Phrase("Arrêter la musique");
+            if(new[]{piece,titre,info,pause,reprendre,arret}.Any(String.IsNullOrWhiteSpace))
+                return Aide("Actualisez le foyer pour retrouver les exemples de vos pièces.",true);
+            UIElement EtapeVoix(int numero,string nom,string aide){
+                var ligne=Colonnes(28,12,-1);
+                var chiffre=T(numero.ToString(),14,Vert,650);
+                chiffre.HorizontalAlignment=HorizontalAlignment.Center;
+                var rond=Boite(chiffre,"#D7F1E8",14,0,false);
+                rond.Height=28;rond.VerticalAlignment=VerticalAlignment.Top;
+                Placer(ligne,rond);
+                Placer(ligne,P(T(nom,15,Encre,650),Trou(0,2),T(aide,14,Gris)),2);
+                ligne.Margin=M(0,12);
+                return ligne;
+            }
+            var guide=Boite(P(
+                Duo(T("Premiers pas à la voix",18,Encre,650),Lien("Ouvrir les logs",()=>Aller(14),"logs")),
+                EtapeVoix(1,"Essayer sans lancer de musique",
+                    "Une fois le relais en ligne, dites « Alexa, ouvre Studio Maison ». Attendez la réponse, puis demandez « "+info+" »."),
+                EtapeVoix(2,"Écouter à faible volume",
+                    "Dites « "+titre.Replace("get lucky","Get Lucky")+" ». En deux temps, dites « "+piece+" », attendez la question d’Alexa, puis répondez « le titre Get Lucky »."),
+                EtapeVoix(3,"Enchaîner les commandes",
+                    "Dans Conversation, activez « Enchaîner les commandes ». Dites « "+pause+" ». Attendez la confirmation de la pause avant de dire « "+reprendre+" »."),
+                EtapeVoix(4,"Arrêter ou quitter",
+                    "« "+arret+" » arrête la lecture. « Stop » seul ferme la conversation.")),
+                "#F1F8F5",11,16,false);
+            var theme=Liste("Thème des exemples");
+            theme.Width=216;
             var lignes=P();
-            if(exemples.Count>0&&etat.Oui("modele_actuel")){
-                lignes.Children.Add(T("Dites « ouvre studio maison », puis essayez une phrase de votre foyer.",14,Gris));
-                foreach(var ex in exemples){
+            var groupes=exemples.GroupBy(ex=>ex.Lire("groupe")).ToArray();
+            theme.ItemsSource=groupes.Select(g=>g.Key).ToArray();
+            theme.SelectionChanged+=(s,e)=>{
+                lignes.Children.Clear();
+                if(theme.SelectedIndex<0)return;
+                foreach(var ex in groupes[theme.SelectedIndex]){
                     var ligne=Colonnes(-2,14,-4);
                     Placer(ligne,T(ex.Lire("action"),14,Encre,600));
                     Placer(ligne,T("« "+ex.Lire("phrase")+" »",14,Gris),2);
                     ligne.Margin=M(0,11);lignes.Children.Add(ligne);
                 }
-            }else{
-                lignes.Children.Add(T("Après synchronisation, vous retrouverez ici les phrases de vos pièces.",14,Gris));
-                lignes.Children.Add(Trou(0,10));
-                lignes.Children.Add(T("Selon vos lecteurs, demandez la lecture aléatoire, la répétition du titre ou de la file, le mode muet ou le retour du son. Identifiez un morceau, ajoutez-le aux favoris ou ajoutez un titre à la file.",14,Encre));
-                lignes.Children.Add(Trou(0,8));
-                lignes.Children.Add(T("Vous pouvez aussi programmer un arrêt, transférer la musique vers une pièce libre ou demander une diffusion dans plusieurs pièces.",14,Encre));
-            }
-            return Boite(lignes,"#F3F8F6",9,14,false);
+            };
+            theme.SelectedIndex=0;
+            return P(guide,Trou(0,12),
+                Aide("Donnez une seule consigne à la fois. Évitez « et puis ». Si Alexa n’écoute plus, rouvrez Studio Maison."),
+                Trou(0,17),Duo(T("Exemples par thème",17,Encre,650),theme),lignes);
         }
     }
 }

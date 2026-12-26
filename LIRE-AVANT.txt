@@ -1,9 +1,11 @@
-﻿STUDIO MAISON 1.7   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.7.1   /   Windows 10 ou 11 x64
 
 Mise à jour d’un foyer existant
 
 Depuis la 1.6, ouvrez Mises à jour puis Vérifier maintenant, Télécharger
-et Installer et redémarrer. Les associations et le modèle vocal sont conservés.
+et Installer et redémarrer. Les associations sont conservées.
+Arrêtez le relais, synchronisez la sélection dans Commandes Alexa
+puis redémarrez le relais pour utiliser le modèle vocal de la 1.7.1.
 Dans Logs, activez « Détails 30 min » avant de reproduire une conversation.
 Figez la liste, cliquez sur une ligne et isolez sa session. L’export technique
 exclut les textes privés. Le bouton Effacer vide les logs de ce foyer.
@@ -15,6 +17,17 @@ les phrases, dont le nom de chaque pièce seul. Conservez votre profil.
 Pour les versions suivantes, choisissez Mises à jour puis Vérifier maintenant,
 Télécharger et Installer et redémarrer. Les vérifications automatiques sont
 facultatives. Le programme contrôle les empreintes, l’EXE reste non signé.
+
+Premier essai vocal
+
+Dans Commandes Alexa, ouvrez « Voir les exemples ».
+Dites « Alexa, ouvre Studio Maison ». Attendez, puis demandez
+« Quel est le titre en cours au salon ? ». Adaptez le nom de la pièce.
+Activez « Enchaîner les commandes » dans Conversation. Dites « Salon »,
+attendez la question, puis « Le titre Get Lucky » à faible volume.
+Pour suspendre la musique, dites « Mets en pause au salon ».
+Attendez la réponse avant de dire « Reprends la musique au salon ».
+« Arrête la musique au salon » arrête le lecteur. « Stop » ferme le dialogue.
 
 Installation avec StudioMaison.exe
 

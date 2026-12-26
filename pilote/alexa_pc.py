@@ -113,6 +113,8 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
         # Décoder d’abord le modèle publié. Une pièce disparue ne doit
         # jamais devenir implicite ou viser une autre pièce du foyer.
         ordre = decoder(intention, profil["zones_alexa"])
+    if ordre["action"] == "Preciser":
+        raise Refus("Je n’ai rien changé. Dites une seule commande affirmative à la fois.")
     if ordre["action"] == "Choisir":
         return _demander_musique(profil, session, appareil, ordre["zone"], ordre.get("valeur") or None)
     if ordre["zone"] is None and profil.get("piece_explicite") is True:

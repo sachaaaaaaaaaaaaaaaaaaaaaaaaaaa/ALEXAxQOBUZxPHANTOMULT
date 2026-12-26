@@ -60,6 +60,30 @@ class Conversation(unittest.TestCase):
     def dire(self, nom, **slots):
         return self.envoyer("IntentRequest", nom, {k: {"value": v} for k, v in slots.items()})
 
+    def test_negation_puis_correctif_et_fermeture_de_session(self):
+        self.regler(enchainer=True, mode="aucun")
+        with patch.object(commandes_pc, "executer_voix", return_value="Commande reçue.") as ordre:
+            self.dire("ChoisirPiece", zone="terrasse")
+            for nom, slots in (("PreciserIci", {}), ("PreciserPiece", {"zone": "séjour"})):
+                demande = self.dire(nom, **slots)
+                self.assertIn("une seule commande", demande["outputSpeech"]["text"])
+                self.assertFalse(demande["shouldEndSession"])
+            self.dire("ChoisirPiece", zone="terrasse")
+            refus = self.dire("MusiqueIci", recherche="ne coupe pas le son")
+            self.assertIn("rien changé", refus["outputSpeech"]["text"])
+            self.dire("ChoisirPiece", zone="séjour")
+            self.dire("MusiqueIci", recherche="pause puis reprends")
+            ordre.assert_not_called()
+            self.api.verifier_serveur.assert_not_called()
+            self.dire("ChoisirPiece", zone="terrasse")
+            self.dire("MusiqueIci", recherche="euh, baisse le son")
+            self.dire("ChoisirPiece", zone="séjour")
+            self.dire("MusiqueIci", recherche="mets la musique en pause")
+            self.dire("ReprendrePiece", zone="séjour")
+            self.assertTrue(self.dire("AMAZON.StopIntent")["shouldEndSession"])
+            self.assertEqual([(c.args[2]["action"], c.args[2]["zone"]) for c in ordre.call_args_list],
+                             [("Baisser", "Terrasse"), ("Pause", "Séjour"), ("Reprendre", "Séjour")])
+
     def test_piece_seule_puis_une_seule_commande_musicale(self):
         self.profil["piece_explicite"] = True
         self.regler(enchainer=True, mode="aucun")

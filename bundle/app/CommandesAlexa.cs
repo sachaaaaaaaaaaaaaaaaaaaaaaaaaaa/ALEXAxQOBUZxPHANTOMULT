@@ -87,7 +87,7 @@ namespace StudioMaison
                 Trou(0,16),Boite(P(PiloterRelais(),Filet(),
                     Presentation("mic","Essai avec les enceintes","Après compilation, démarrez le relais. Dans Test, dites « ouvre studio maison » puis essayez une phrase à faible volume. Le simulateur peut lancer la musique."),
                     Trou(0,12),Commandes(Lien("Console Alexa",ConsoleAlexa),Lien("Démarrage et test",()=>Etape(5),"arrow")))));
-            return P(TestVocal(configuration),Trou(0,16),configuration);
+            return P(TestVocal(configuration,cases),Trou(0,16),configuration);
         }
     }
 }

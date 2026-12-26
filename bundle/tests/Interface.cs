@@ -97,6 +97,17 @@ namespace StudioMaison
                 {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
                 {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:piece=="Bureau"?4:7},
                 {"zones_alexa",new[]{"Salon","Cuisine"}},{"max_alexa",20},{"a_associer",Profil?1:0},
+                {"exemples_commandes",new[]{
+                    new Etat{{"groupe","Démarrer"},{"action","Choisir la pièce"},{"phrase","salon"}},
+                    new Etat{{"groupe","Démarrer"},{"action","Titre"},{"phrase","joue au salon le titre get lucky"}},
+                    new Etat{{"groupe","Démarrer"},{"action","Titre en cours"},{"phrase","quel est le titre en cours au salon"}},
+                    new Etat{{"groupe","Lecture"},{"action","Pause"},{"phrase","mets en pause au salon"}},
+                    new Etat{{"groupe","Lecture"},{"action","Reprendre"},{"phrase","reprends la musique au salon"}},
+                    new Etat{{"groupe","Lecture"},{"action","Arrêter la musique"},{"phrase","arrête la musique au salon"}},
+                    new Etat{{"groupe","Volume et son"},{"action","Couper le son"},{"phrase","coupe le son au salon"}},
+                    new Etat{{"groupe","File et favoris"},{"action","Ajouter à la file"},{"phrase","ajoute au salon le titre get lucky"}},
+                    new Etat{{"groupe","Minuterie"},{"action","Annuler la minuterie"},{"phrase","annule la minuterie au salon"}},
+                    new Etat{{"groupe","Plusieurs pièces"},{"action","Toutes les pièces"},{"phrase","joue partout le titre get lucky"}}}},
                 {"conversation",new Etat{{"enchainer",true},{"mode","attenuation"},{"reduction",60},
                     {"reprise",true},{"delai",2},{"zones",new[]{"Salon","Cuisine"}}}},
                 {"echos",new[]{new Etat{{"cle","demo"},{"nom","Echo du salon"},{"zone","Salon"},{"valide",true}}}},
@@ -211,6 +222,29 @@ namespace StudioMaison
                 if(modificationsPieces)throw new Exception("Annulation non prise en compte");
                 Aller(7);capture("commandes-alexa");
                 if(Elements<CheckBox>(this).Count(c=>c.IsChecked==true)!=2)throw new Exception("Sélection Alexa incomplète");
+                services.Relais=true;ChangerEtat(services.Appel("etat").Result);
+                int appelsAvantGuide=services.Appels.Count;
+                bool TexteGuide(string contenu)=>Elements<TextBlock>(this).Any(t=>t.Text.Contains(contenu));
+                Cliquer("Voir les exemples");capture("guide-vocal");
+                if(!TexteGuide("Alexa, ouvre Studio Maison")||!TexteGuide("quel est le titre en cours au salon")||
+                   !TexteGuide("arrête la musique au salon")||!TexteGuide("« Stop » seul"))
+                    throw new Exception("Parcours vocal incomplet.");
+                var theme=Elements<ComboBox>(this).Single(c=>AutomationProperties.GetName(c)=="Thème des exemples");
+                theme.SelectedItem="Volume et son";actualiserVue();UpdateLayout();
+                if(!TexteGuide("coupe le son au salon")||theme.SelectedItem as string!="Volume et son")
+                    throw new Exception("Exemple du thème perdu.");
+                etat["actualiser_modele"]=true;actualiserVue();UpdateLayout();
+                if(TexteGuide("Premiers pas à la voix"))throw new Exception("Exemples pour un ancien modèle.");
+                etat["actualiser_modele"]=false;actualiserVue();UpdateLayout();
+                if(!TexteGuide("Premiers pas à la voix"))throw new Exception("Guide vocal non rétabli.");
+                Cliquer("Tout décocher");UpdateLayout();
+                if(TexteGuide("Premiers pas à la voix")||!TexteGuide("Avant la synchronisation"))
+                    throw new Exception("Exemples présentés pour une sélection non synchronisée.");
+                if(services.Appels.Count!=appelsAvantGuide)throw new Exception("Ouverture du guide avec appel au foyer.");
+                Aller(7);Cliquer("Voir les exemples");Cliquer("Ouvrir les logs");
+                if(vue!=14)throw new Exception("Journal du guide inaccessible.");
+                services.Relais=false;ChangerEtat(services.Appel("etat").Result);
+                Aller(7);
                 Cliquer("Tester les phrases");capture("test-vocal");
                 if(!services.Appels.Contains("preparer_voix")||services.Appels.Count(n=>n=="tester_voix")!=4)throw new Exception("Test vocal absent");
                 Cliquer("Tout décocher");
@@ -258,6 +292,7 @@ namespace StudioMaison
                 if(journal!=null)throw new Exception("Journal ouvert en arrière-plan");
                 if(vue!=13||operationMaj!=null||MiseAJourDisponible)throw new Exception("État initial des mises à jour incorrect");
                 Width=930;Height=670;Aller(14);capture("logs-compact");Aller(13);capture("mises-a-jour-compact");Aller(0);capture("compact");
+                Aller(7);Cliquer("Voir les exemples");UpdateLayout();defilement.ScrollToVerticalOffset(137);capture("guide-vocal-compact");
                 Aller(11);capture("gestion-compact");Aller(12);capture("smart-compact");
                 Aller(8);capture("conversation-compact");Aller(9);capture("raccourcis-compact");Aller(10);capture("ecoute-compact");
                 Aller(5);capture("pieces-compact");Aller(6);capture("tunnel-compact");

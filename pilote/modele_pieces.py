@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from lambda_function import NAMES, Refus
-from lexique_pc import COMMANDES, RECHERCHES, recherches, variantes
+from lexique_pc import A_PRECISER, COMMANDES, RECHERCHES, recherches, variantes
 from pieces_pc import cle_nom, nom_piece, resume_pieces
 
 
@@ -203,13 +203,25 @@ def generer(zones, raccourcis=None):
             _ajouter(sorties, expressions, action + suffixe,
                      (s for lieu, _ in lieux for s in recherches(action, lieu)))
 
-    paires = list(dict.fromkeys(_partages(zones)))
+    # Même sans cuisine ou terrasse déclarée, essayer de conserver la pièce
+    # prononcée. Une pièce inconnue doit être refusée et jamais devenir implicite.
+    paires = list(dict.fromkeys([*_partages(zones), ("dans la {zone}", "de la {zone}"),
+                                 ("dans le {zone}", "du {zone}"), ("au {zone}", "du {zone}"),
+                                 ("sur la {zone}", "de la {zone}")]))
+    _ajouter(sorties, expressions, "PreciserIci", A_PRECISER)
+    _ajouter(sorties, expressions, "PreciserPiece", [
+        *(f"{phrase} {lieu}" for lieu, _ in paires for phrase in A_PRECISER if " pas " in phrase),
+        *(f"{lieu} {phrase}" for lieu, _ in paires for phrase in
+          ("baisse le volume et mets en pause", "mets en pause puis reprends", "monte le son puis arrête")),
+        "{zone} puis pause", "{zone} puis reprends",
+    ])
     lieux = list(dict.fromkeys(["{zone}", "au {zone}", "dans le {zone}", "dans la {zone}",
                                "sur {zone}", "sur le {zone}", "sur l {zone}", "pour {zone}",
                                "pour le {zone}", "dans la pièce {zone}"] + [lieu for lieu, _ in paires]))
     _ajouter(sorties, expressions, "ChoisirPiece",
              [*lieux, "pièce {zone}", "le {zone}", "la {zone}", "l {zone}", "{zone} s'il te plaît",
-              "je choisis {zone}", "choisis {zone}", "je voudrais {zone}"] +
+              "je choisis {zone}", "choisis {zone}", "je voudrais {zone}", "sur l'enceinte du {zone}",
+              "sur l'enceinte de la {zone}", "dans mon {zone}"] +
              [f"{verbe} {lieu}" for lieu in lieux if lieu != "{zone}"
               for verbe in ("joue", "mets la musique", "de la musique", "mets de la musique")])
     for action in COMMANDES:
@@ -293,6 +305,30 @@ def _sans_accents(texte):
     return "".join(c for c in unicodedata.normalize("NFD", texte.lower()) if not unicodedata.combining(c))
 
 
+_A_PRECISER_NORMALISE = frozenset(_sans_accents(s) for s in A_PRECISER)
+
+
+def _une_commande(texte, zones):
+    """Un champ libre peut contenir deux ordres, même dans une recherche de titre."""
+    mots = _sans_accents(texte).rstrip(" .!?")
+    liens = r"[,;]?\s+(?:et )?(?:puis|ensuite|apres(?: ca)?)[,;]?\s+|\s+et\s+|[,;]\s*"
+    for lien in re.finditer(liens, mots):
+        debut, suite = mots[:lien.start()].strip(), mots[lien.end():]
+        suite = re.sub(r"^(?:euh|heu|s'il (?:te|vous) plait)[, ]+", "", suite)
+        if not debut or not suite:
+            continue
+        # Le simple « et » d'un nom composé n'est pas un ordre. Conserver
+        # aussi les mots répétés d'un titre, par exemple « Pause, pause ».
+        if lien[0].startswith(",") and debut.split()[-1] == suite:
+            continue
+        try:
+            ordre = re.match(r"^(?:jouer?|mets|mettre|lancer?|ecouter?) ", suite) or _controle_libre(suite, zones)
+        except Refus:
+            ordre = True  # La seconde action ressemble à un contrôle incomplet.
+        if ordre:
+            raise Refus("Dites une seule commande à la fois et attendez la réponse d’Alexa.")
+
+
 def _separer_recherche(texte, zone, zones, precis):
     """Identifier « get lucky au salon » dans le champ libre de fin de phrase.
 
@@ -334,7 +370,8 @@ def _media(action, texte, zone, zones):
     texte = unicodedata.normalize("NFC", texte).replace("’", "'")
     # Alexa peut séparer l’apostrophe dans « d' attente » ou « l' entrée ».
     texte = re.sub(r"\s*'\s*", "'", texte)
-    texte = re.sub(r",? s'il (?:te|vous) pla[iî]t[.!?]?$", "", texte, flags=re.I)
+    texte = re.sub(r",? s'il (?:te|vous) pla[iî]t(?: *[.!?])?$", "", texte, flags=re.I)
+    _une_commande(texte, zones)
     if action == "Musique":
         # « Joue au bureau » peut aussi arriver en recherche avec « au bureau »
         # comme unique valeur. Ce n'est jamais un titre à transmettre à Qobuz.
@@ -347,6 +384,15 @@ def _media(action, texte, zone, zones):
     if action == "Ajouter":
         texte = _sans_file(texte)
     texte, zone = _separer_recherche(texte, zone, zones, action != "Musique")
+    if action == "Musique":
+        texte = re.sub(r"^(?:moi |joue |mets |lance )", "", texte, count=1, flags=re.I)
+        texte = re.sub(r",? s'il (?:te|vous) pla[iî]t(?: *[.!?])?$", "", texte, flags=re.I)
+    # Le profileur peut extraire uniquement « suivante » de « la chanson
+    # suivante ». Sans le reste de la phrase, ne pas remplacer la file.
+    if action == "Titre" and _sans_accents(texte) in ("suivant", "suivante", "precedent", "precedente"):
+        raise Refus("Dites titre suivant ou titre précédent. Pour une chanson, précisez aussi l’artiste.")
+    if action == "Musique" and texte.casefold() == "encore":
+        raise Refus("Pour répéter le morceau, dites répète ce titre. Pour une chanson, précisez son titre.")
     if zone and zone != "*" and action in ("Artiste", "Musique") and texte.casefold() in ("la musique", "de la musique"):
         return "Choisir", "", zone
     if action == "Ajouter":
@@ -362,6 +408,14 @@ def _media(action, texte, zone, zones):
             if amorce:
                 action, texte = categorie, texte[len(amorce) + 1:]
                 break
+        unite = re.fullmatch(r"(.+?)(?: (?:pour ?cent|minutes?|secondes?)| *%)", _sans_accents(texte))
+        if action == "Musique" and unite:
+            try:
+                _nombre_libre(unite[1])
+            except Refus:
+                pass
+            else:
+                raise Refus("Précisez le réglage du volume ou de la minuterie.")
         if action == "Musique" and re.match(
                 r"^(?:(?:le |la |en )?(?:pause|son|volume|musique|lecture|sourdine)|"
                 r"(?:titre|morceau) (?:suivant|précédent)|(?:plus|moins) fort|(?:un|une) (?:minuterie|minuteur)|"
@@ -403,7 +457,7 @@ def _controle_au_lieu(expression, zones, zone=None, lieu="", origine=""):
                     continue
                 nombre = expression[len(avant):len(expression) - len(apres)]
                 if nom == "niveau" and "pour cent" not in apres:
-                    nombre = nombre.removesuffix(" pour cent")
+                    nombre = re.sub(r"(?: pour ?cent| *%)$", "", nombre)
                 try:
                     champs[nom] = {"value": _nombre_libre(nombre)}
                 except Refus:
@@ -421,6 +475,11 @@ def _controle_au_lieu(expression, zones, zone=None, lieu="", origine=""):
 def _formulation_controle(expression):
     """Normaliser uniquement le début de l'ordre. Conserver son lieu et son nombre."""
     expression = re.sub(r"^(?:tu peux|peux[- ]tu|pourrais[- ]tu|je veux|je voudrais|j'aimerais) ", "", expression)
+    expression = re.sub(r"^(baisse|monte|diminue|augmente)s ", r"\1 ", expression)
+    expression = re.sub(r"^met ", "mets ", expression)
+    expression = re.sub(r"\bposes?\b", "pause", expression)
+    expression = re.sub(r"^une pause\b", "pause", expression)
+    expression = re.sub(r"\ble (?:sont|sons)\b", "le son", expression)
     expression = re.sub(r"^(baisse|monte|diminue|augmente)r? (?:un peu )?", r"\1 ", expression)
     expression = re.sub(r"^mettre ", "mets ", expression)
     expression = re.sub(r"^mets le son (?=.+? a )", "mets le volume ", expression)
@@ -465,7 +524,8 @@ def _controle_libre(expression, zones):
                 r"reprends|reprendre|continue|relance la musique|redemarre|"
                 r"augmenter?|diminuer?|regler?|(?:un peu )?(?:plus|moins) fort|minuterie|programme un arret|"
                 r"active|desactive|repete|melange|ajouter?|transferer?|deplace|fais passer|"
-                r"pause|volume|suivante?|precedente?|lecture en boucle|ne joue|ne mets|"
+                r"pause|(?:plein )?volume|suivante?|precedente?|lecture en boucle|ne joue|ne mets|"
+                r"(?:chanson|titre|morceau|piste) (?:suivante?|precedente?)|"
                 r"quel(?:le)? (?:est|titre|morceau|musique|chanson)|c'est quoi|qu'est[- ]ce|qui chante|"
                 r"minuteur|supprime la minuterie|passe a la (?:suivante|precedente)|"
                 r"mets (?:dans la file|le mode|le son|le volume|la musique|sur pause|la chanson (?:suivante|precedente)))"
@@ -480,8 +540,11 @@ def suite_musicale(intention, zones, *, profil=None, piece=None):
         return decoder(intention, zones)
     expression = _champs(intention, {"recherche"})["recherche"]
     expression = re.sub(r"\s*['’]\s*", "'", expression)
-    expression = re.sub(r"^s'il (?:te|vous) pla[iî]t,? ", "", expression, flags=re.I)
-    expression = re.sub(r",? s'il (?:te|vous) pla[iî]t[.!?]?$", "", expression, flags=re.I)
+    expression = re.sub(r"^(?:(?:euh+|heu+|s'il (?:te|vous) pla[iî]t)[,.… ]+)+", "", expression, flags=re.I)
+    expression = re.sub(r",? s'il (?:te|vous) pla[iî]t(?: *[.!?])?$", "", expression, flags=re.I)
+    # Une hésitation sur le premier verbe ne demande jamais deux exécutions.
+    expression = re.sub(r"^(pause|stop|mets?|joue|baisse|monte|reprends?|arrête)(?:[, ]+\1\b)+",
+                        r"\1", expression, flags=re.I)
     # Certaines réponses au champ libre comprennent aussi le verbe.
     texte = re.sub(r"^(?:(?:je voudrais|je veux|j'aimerais|tu peux|peux[- ]tu|pourrais[- ]tu|fais[- ]moi) )?"
                    r"(?:[ée]couter?|jouer?|mets|lancer?|mettre) +",
@@ -494,17 +557,29 @@ def suite_musicale(intention, zones, *, profil=None, piece=None):
             if raccourci["zone"] != piece:
                 raise Refus("Précisez la pièce associée à ce raccourci.")
             return raccourci
+    _une_commande(expression, zones)
+    if (re.match(r"^(?:(?:je )?ne .+? pas\b|n'arrete pas\b|pas de musique\b|arrete de (?:monter|baisser)\b)",
+                 _sans_accents(expression)) or
+            (_sans_accents(expression).rstrip(" .!?") in _A_PRECISER_NORMALISE
+             and cle not in ("ne mets rien", "de la musique"))):
+        raise Refus("Je n’ai rien changé. Dites une seule commande affirmative à la fois.")
     if cle in ("annuler", "annule", "stop", "arrete", "quitte", "non", "rien", "laisse tomber",
-               "ne mets rien", "merci", "non merci", "non, merci", "merci beaucoup", "merci bien",
+               "ne mets rien", "pas ca", "pas maintenant", "merci", "non merci", "non, merci", "merci beaucoup", "merci bien",
                "d'accord", "ok", "c'est bon"):
         return dict(action="AnnulerChoix", zone=None, valeur="", destination=None)
-    if cle in ("joue", "mets", "lance", "jouer", "musique", "la musique", "de la musique",
+    if cle in ("", "joue", "mets", "lance", "jouer", "musique", "la musique", "de la musique",
                "un titre", "un artiste", "un album", "une playlist", "euh", "oui", "s'il te plait", "s'il vous plait"):
         categorie = {"un titre": "Titre", "un artiste": "Artiste", "un album": "Album",
                      "une playlist": "Playlist"}.get(cle, "")
         return dict(action="Choisir", zone=None, valeur=categorie, destination=None)
     mots = _sans_accents(expression).rstrip(" .!?")
-    choix, correction = re.subn(r"^(?:non(?:,? plutot)?|plutot),?(?: |$)", "", mots)
+    choix, correction = re.subn(r"^(?:non(?:,? (?:plutot|je voulais dire))?|(?:je veux |je voudrais )?plutot|"
+                                r"je voulais dire),?(?: |$)", "", mots)
+    if correction:
+        choix = choix.removesuffix(" plutot")
+    if choix.startswith(("a la ", "a l'")):
+        choix = choix[2:]
+        correction = True
     pieces = []
     prononce = _oral(choix)
     for zone in zones:
@@ -540,7 +615,7 @@ def decoder(intention, zones):
     dedie = False
     if nom.endswith("Ici"):
         action = nom[:-3]
-        if action not in COMMANDES and action not in RECHERCHES and action != "Transferer":
+        if action not in COMMANDES and action not in RECHERCHES and action not in ("Transferer", "Preciser"):
             raise Refus(_INVALIDE)
     elif nom.endswith("Partout"):
         action = nom[:-7]
@@ -549,7 +624,7 @@ def decoder(intention, zones):
         zone = "*"
     elif nom.endswith("Piece"):
         action = nom[:-5]
-        if action not in COMMANDES and action not in ("Transferer", "Choisir"):
+        if action not in COMMANDES and action not in ("Transferer", "Choisir", "Preciser"):
             raise Refus(_INVALIDE)
         attendus.add("zone")
     else:
@@ -597,22 +672,31 @@ def exemples_commandes(zones):
     if "l'" in lieu or not origine.endswith(_oral(zones[0])):
         lieu, origine = _lieux(zones[0])[-1]
     exemples = [
-        ("Titre", exemple(zones[0])),
-        ("Artiste", f"mets {lieu} l'artiste daft punk"),
-        ("Ajouter à la file", f"ajoute {lieu} le titre get lucky"),
-        ("Titre en cours", f"quel est le titre en cours {lieu}"),
-        ("Favori Music Assistant", f"ajoute ce titre aux favoris {lieu}"),
-        ("Lecture aléatoire", f"active la lecture aléatoire {lieu}"),
-        ("Lecture dans l’ordre", f"désactive la lecture aléatoire {lieu}"),
-        ("Répéter le titre", f"répète ce titre {lieu}"),
-        ("Répéter la file", f"répète la file {lieu}"),
-        ("Sans répétition", f"désactive la répétition {lieu}"),
-        ("Couper le son", f"coupe le son {lieu}"),
-        ("Rétablir le son", f"remets le son {lieu}"),
-        ("Minuterie", f"arrête la musique dans dix minutes {lieu}"),
-        ("Annuler la minuterie", f"annule la minuterie {lieu}"),
-        ("Dernière pièce", "titre suivant"),
-        ("Arrêter la musique", f"arrête la musique {lieu}"),
+        ("Démarrer", "Choisir la pièce", _oral(zones[0])),
+        ("Démarrer", "Titre en cours", f"quel est le titre en cours {lieu}"),
+        ("Démarrer", "Titre", exemple(zones[0])),
+        ("Démarrer", "Artiste", f"mets {lieu} l'artiste daft punk"),
+        ("Démarrer", "Album", f"joue {lieu} l'album random access memories"),
+        ("Démarrer", "Playlist", f"mets {lieu} la playlist jazz"),
+        ("Lecture", "Pause", f"mets en pause {lieu}"),
+        ("Lecture", "Reprendre", f"reprends la musique {lieu}"),
+        ("Lecture", "Titre suivant", f"titre suivant {lieu}"),
+        ("Lecture", "Titre précédent", f"titre précédent {lieu}"),
+        ("Lecture", "Arrêter la musique", f"arrête la musique {lieu}"),
+        ("Volume et son", "Volume précis", f"règle le volume {origine} à deux pour cent"),
+        ("Volume et son", "Baisser", f"baisse le son {lieu}"),
+        ("Volume et son", "Monter", f"monte le son {lieu}"),
+        ("Volume et son", "Couper le son", f"coupe le son {lieu}"),
+        ("Volume et son", "Rétablir le son", f"remets le son {lieu}"),
+        ("File et favoris", "Ajouter à la file", f"ajoute {lieu} le titre get lucky"),
+        ("File et favoris", "Favori Music Assistant", f"ajoute ce titre aux favoris {lieu}"),
+        ("File et favoris", "Lecture aléatoire", f"active la lecture aléatoire {lieu}"),
+        ("File et favoris", "Lecture dans l’ordre", f"désactive la lecture aléatoire {lieu}"),
+        ("File et favoris", "Répéter le titre", f"répète ce titre {lieu}"),
+        ("File et favoris", "Répéter la file", f"répète la file {lieu}"),
+        ("File et favoris", "Sans répétition", f"désactive la répétition {lieu}"),
+        ("Minuterie", "Arrêt différé", f"arrête la musique dans dix minutes {lieu}"),
+        ("Minuterie", "Annuler la minuterie", f"annule la minuterie {lieu}"),
     ]
     if len(zones) > 1:
         vers = _lieux(zones[1])[0][1]
@@ -621,8 +705,8 @@ def exemples_commandes(zones):
         accord = re.sub(r"^(du |de la |de l'|des )", lambda m: {
             "du ": "le ", "de la ": "la ", "de l'": "l'", "des ": "les "}[m[0]], vers)
         exemples.extend([
-            ("Transférer", f"transfère la musique {origine} vers {accord}"),
-            ("Toutes les pièces", "joue partout le titre get lucky"),
-            ("Arrêt collectif", "arrête la musique partout"),
+            ("Plusieurs pièces", "Transférer", f"transfère la musique {origine} vers {accord}"),
+            ("Plusieurs pièces", "Toutes les pièces", "joue partout le titre get lucky"),
+            ("Plusieurs pièces", "Arrêt collectif", "arrête la musique partout"),
         ])
-    return [dict(action=label, phrase=phrase) for label, phrase in exemples]
+    return [dict(groupe=groupe, action=label, phrase=phrase) for groupe, label, phrase in exemples]

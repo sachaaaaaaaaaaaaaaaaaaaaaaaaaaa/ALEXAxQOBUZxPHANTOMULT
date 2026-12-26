@@ -84,6 +84,9 @@ class Lexique(unittest.TestCase):
                 ("mets la musique sur pause", "Pause"), ("mettre sur pause", "Pause"),
                 ("mets plus fort", "Monter"), ("mets moins fort", "Baisser"),
                 ("active le mode silencieux", "Muet"), ("enlève la sourdine", "Son"),
+                ("enlève le mode silencieux", "Son"), ("retire le mode silencieux", "Son"),
+                ("remet le son", "Son"), ("rallume le son", "Son"), ("stoppe le son", "Muet"),
+                ("passe à la prochaine", "Suivant"), ("reviens en arrière", "Precedent"),
                 ("arrête le son", "Muet"), ("arrête dans 10 minutes", "Minuterie"),
                 ("mets une minuterie de 10 minutes", "Minuterie"), ("ne joue plus", "Arreter"),
                 ("mets la chanson suivante", "Suivant"), ("mets la chanson précédente", "Precedent"),
@@ -229,15 +232,45 @@ class Lexique(unittest.TestCase):
                     self.assertEqual(texte.count("{recherche}"), 1)
                     self.assertEqual(champs, {"recherche"})
         actions = {decoder(i, ["Salon", "Cuisine"])["action"] for _, i in phrases(["Salon", "Cuisine"])}
-        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | {"Transferer", "Choisir"})
+        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | {"Transferer", "Choisir", "Preciser"})
+
+    def test_ne_pas_lancer_une_recherche_sur_un_adjectif_isole(self):
+        for valeur in ("suivante", "précédent", "suivant au salon", "precedente"):
+            with self.subTest(valeur=valeur), self.assertRaisesRegex(Refus, "titre suivant"):
+                decoder(intention("TitreIci", recherche=valeur), ["Salon"])
+        with self.assertRaises(Refus):
+            decoder(intention("MusiqueIci", recherche="encore"), ["Salon"])
+        self.assertEqual(decoder(intention("MusiqueIci", recherche="le titre Encore"), ["Salon"])["valeur"], "Encore")
+        self.assertEqual(decoder(intention("TitreIci", recherche="La suivante"), ["Salon"])["valeur"], "La suivante")
+
+    def test_proteger_negations_et_pieces_inconnues(self):
+        compilation = dict(phrases(["Salon"]))
+        for phrase in ("ne coupe pas le son", "ne mets pas la musique", "ne baisse pas le volume au salon",
+                       "arrête de monter le volume", "baisse le volume et mets en pause",
+                       "arrête la musique dans cinq secondes"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(decoder(compilation[phrase], ["Salon"])["action"], "Preciser")
+        reprise = next(i for i in generer(["Salon"])["interactionModel"]["languageModel"]["intents"]
+                       if i["name"] == "ReprendrePiece")
+        self.assertIn("continue dans la {zone}", reprise["samples"])
+        with self.assertRaises(Refus):
+            decoder(intention("ReprendrePiece", zone="cuisine"), ["Salon"])
 
     def test_guide_affiche_des_phrases_du_modele(self):
         self.assertEqual(exemples_commandes([]), [])
         for zone in ZONES:
             zones = [zone, "Cuisine"] if zone != "Cuisine" else [zone]
             compilation = dict(phrases(zones))
-            for ligne in exemples_commandes(zones):
+            exemples = exemples_commandes(zones)
+            groupes = {"Démarrer", "Lecture", "Volume et son", "File et favoris", "Minuterie"}
+            if len(zones) > 1:
+                groupes.add("Plusieurs pièces")
+            self.assertEqual({ligne["groupe"] for ligne in exemples}, groupes)
+            self.assertTrue({"Choisir la pièce", "Titre", "Titre en cours", "Pause", "Reprendre",
+                             "Arrêter la musique"} <= {ligne["action"] for ligne in exemples})
+            for ligne in exemples:
                 phrase = ligne["phrase"].replace("get lucky", "nuages").replace("daft punk", "nuages")
-                phrase = phrase.replace("dix minutes", "10 minutes")
+                phrase = phrase.replace("dix minutes", "10 minutes").replace("deux pour cent", "5 pour cent")
+                phrase = phrase.replace("random access memories", "nuages").replace("playlist jazz", "playlist nuages")
                 with self.subTest(phrase=phrase):
                     self.assertIn(phrase, compilation)

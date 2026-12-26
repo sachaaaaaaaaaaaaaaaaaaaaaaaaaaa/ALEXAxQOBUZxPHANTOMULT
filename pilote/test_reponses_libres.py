@@ -2,7 +2,7 @@
 import unittest
 
 from lambda_function import Refus
-from modele_pieces import suite_musicale
+from modele_pieces import decoder, suite_musicale
 from raccourcis_pc import valider_raccourcis
 from test_testeur_vocal import foyer
 
@@ -13,6 +13,82 @@ def repondre(phrase):
 
 
 class ReponsesLibres(unittest.TestCase):
+    def test_deux_actions_dans_le_meme_tour_ne_lancent_aucune_recherche(self):
+        for phrase in (
+            "joue le titre Nuages puis baisse le volume",
+            "joue le titre Nuages, puis baisse le volume",
+            "joue le titre Nuages après mets en pause",
+            "chanson suivante, puis pause",
+            "pause et ensuite joue Nuages",
+            "mets la musique en pause et coupe le son",
+            "Nuages, baisse le son dans la cuisine",
+            "joue Nuages et puis mets la musique en pause",
+            "la chanson suivante puis précédente",
+            "mets le volume à deux puis à quatre et lance le titre Nuages",
+            "joue l'album Horizon ensuite monte le son",
+            "joue Nuages puis s'il te plaît arrête la musique",
+            "joue Nuages et mets la playlist Jazz dans la cuisine",
+        ):
+            with self.subTest(phrase=phrase), self.assertRaisesRegex(Refus, "une seule commande"):
+                repondre(phrase)
+
+    def test_verifier_aussi_les_champs_musicaux_directs(self):
+        for nom in ("MusiqueIci", "TitreIci", "ArtisteSalon", "AlbumIci", "PlaylistIci", "AjouterIci"):
+            valeur = {"recherche": {"value": "Nuages puis coupe le son"}}
+            with self.subTest(nom=nom), self.assertRaisesRegex(Refus, "une seule commande"):
+                decoder({"name": nom, "slots": valeur}, ["Salon", "Cuisine"])
+
+    def test_hesitations_homophones_et_debut_repete(self):
+        for phrase, action, zone, valeur in (
+            ("euh, baisse le son", "Baisser", None, ""),
+            ("heu... pause !", "Pause", None, ""),
+            ("pause, pause", "Pause", None, ""),
+            ("une pose au salon", "Pause", "Salon", ""),
+            ("euh pose", "Pause", None, ""),
+            ("met la musique en pose", "Pause", None, ""),
+            ("met en pause dans l ’ entrée", "Pause", "Entrée", ""),
+            ("baisses le sont au salon", "Baisser", "Salon", ""),
+            ("mets mets le volume à quatre", "Volume", None, "4"),
+            ("s’il te plaît, euh mets le son à trois !", "Volume", None, "3"),
+            ("mets le son à quatre, s’il te plaît ?", "Volume", None, "4"),
+            ("volume à quatre pourcent", "Volume", None, "4"),
+            ("volume à 4 %", "Volume", None, "4"),
+            ("c’est quoi ce morceau, s’il te plaît ?", "Info", None, ""),
+            ("euh non plutôt la cuisine", "Choisir", "Cuisine", ""),
+            ("non, je voulais dire la cuisine", "Choisir", "Cuisine", ""),
+            ("je veux plutôt la cuisine", "Choisir", "Cuisine", ""),
+            ("non, la cuisine plutôt", "Choisir", "Cuisine", ""),
+            ("à la cuisine", "Choisir", "Cuisine", ""),
+            ("à l’entrée", "Choisir", "Entrée", ""),
+            ("euh, pas ça", "AnnulerChoix", None, ""),
+            ("euh joue l'album L’Orage", "Album", None, "L'Orage"),
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(repondre(phrase), dict(action=action, zone=zone, valeur=valeur, destination=None))
+
+    def test_lieu_inconnu_et_nombre_incomplet_ne_deviennent_pas_un_titre(self):
+        for phrase in ("à la cave", "euh plutôt le jardin", "euh baisse le son à la cave",
+                       "je voulais dire le garage", "quatre pour cent", "3 %", "cinq minutes", "trois pourcent",
+                       "plein volume", "chanson suivante pause", "chanson précédente dans la cave",
+                       "met le son à", "mets le son à deux et demi", "volume à trois ou cinq"):
+            with self.subTest(phrase=phrase), self.assertRaises(Refus):
+                repondre(phrase)
+
+    def test_ne_pas_couper_un_nom_compose(self):
+        for phrase, action, valeur in (
+            ("joue le titre Pluie et vent", "Titre", "Pluie et vent"),
+            ("l’artiste Jeanne et Serge", "Artiste", "Jeanne et Serge"),
+            ("le titre Et puis nous", "Titre", "Et puis nous"),
+            ("le titre Un peu plus fort", "Titre", "Un peu plus fort"),
+            ("le titre Euh, je rêve", "Titre", "Euh, je rêve"),
+            ("la chanson À la claire fontaine", "Titre", "À la claire fontaine"),
+            ("le titre Pause, pause", "Titre", "Pause, pause"),
+            ("le titre Quatre pour cent", "Titre", "Quatre pour cent"),
+            ("le titre Pose", "Titre", "Pose"),
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(repondre(phrase), dict(action=action, valeur=valeur, zone=None, destination=None))
+
     def test_controles_et_formules_de_politesse(self):
         for phrase, action, zone in (
             ("reprend la musique", "Reprendre", None),

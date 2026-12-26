@@ -2,9 +2,19 @@
 
 **Pour lancer réellement la musique**, suivez le [guide du relais Windows](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours.
 
+## Utiliser le contrôle vocal
+
+1. Ouvrez **Commandes Alexa → Voir les exemples** pour lire le [mini-tutoriel](BUREAU.md#premiers-pas-à-la-voix) et choisir un thème.
+2. Dites « Alexa, ouvre Studio Maison ». Dans le simulateur, tapez « ouvre studio maison ».
+3. Dites « Salon », attendez « Que voulez-vous écouter ? » et demandez « Quel est le titre en cours ? ». Pour lancer un titre à faible volume, essayez « Joue au salon le titre Get Lucky ».
+4. Dans **Conversation**, activez **Enchaîner les commandes**. Dites « Mets en pause au salon », attendez la réponse puis « Reprends la musique au salon ».
+5. Dites « Arrête la musique au salon » pour arrêter la lecture. Dites « Stop » pour fermer la conversation.
+
+Vérifiez chaque phrase dans le [journal du foyer](BUREAU.md#logs). Si le son continue après « stop », la session de la skill est fermée. Rouvrez-la et donnez un ordre d’arrêt avec le nom de la pièce.
+
 ## Installer ou réparer la skill
 
-Studio Maison 1.7 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
+Studio Maison 1.7.1 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
 
 1. Dans **Installation → Alexa**, cliquez sur **Connexion Amazon**. Validez dans le navigateur et dans la fenêtre Amazon, sans lier AWS. Arrêtez le relais s’il est actif.
 2. Cliquez sur **Installer la skill** et confirmez. L’application recherche le brouillon Studio Maison du compte avant de demander sa [création chez Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-operations.html). Elle compile les commandes françaises. Si l’[activation de développement](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-enablement.html) nécessite un point d’entrée, elle se poursuit au premier démarrage du relais.
@@ -15,7 +25,7 @@ Pour une installation reconnue, utilisez **Réparer la skill** avec le relais ar
 
 ## Commandes Alexa de Studio Maison
 
-Dans Studio Maison 1.7 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
+Dans Studio Maison 1.7.1 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
 
 **Après une mise à jour depuis la version 1.5 ou une version antérieure**, synchronisez une fois la sélection pour pouvoir dire le nom de la pièce seul. Un ancien modèle peut interpréter ce nom comme un ordre d’arrêt. Recommencez après tout changement de nom, de sélection ou de raccourci. Le [générateur Windows](pilote/modele_pieces.py) et son [lexique français](pilote/lexique_pc.py) distinguent notamment l’arrêt de la musique, la sourdine et la reprise. Le fichier `fr-FR.json` seul ne contient pas les nouvelles commandes. Ne le recopiez pas par-dessus le modèle synchronisé.
 
