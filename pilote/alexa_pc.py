@@ -195,11 +195,15 @@ def _traiter_autorise(profil, demande, signaler_lecture):
             return retour("À bientôt.", fermer=True)
         if session:
             prolonger(profil, session)
+        if nom == "AMAZON.HelpIntent":
+            return repondre("Dites le nom d’une pièce, puis ce que vous voulez écouter. "
+                            "Dites pause pour suspendre la musique, ou stop pour fermer la conversation.",
+                            ouvert=True, relance=not enchainer)
         if not isinstance(nom, str) or nom.startswith("AMAZON."):
             if attente:
                 return _demander_musique(profil, session, appareil, *attente)
             if enchainer:
-                return repondre("Dans quelle pièce ?", ouvert=True, relance=False)
+                return repondre("Je n’ai pas compris la commande. Dites par exemple pause, ou quel est le titre en cours.", ouvert=True, relance=False)
             return repondre(_accueil(profil), ouvert=True, relance=not enchainer)
         if (profil.get("modele_alexa") or {}).get("version") in ("1.3", "1.4"):
             signal = (lambda: signaler_lecture(enchainer)) if signaler_lecture is not None else None
@@ -312,7 +316,7 @@ def _demarrer(cmd, env, motif, delai, titre, rattacher, *, journal=None):
 
     def lire():
         for ligne in processus.stdout:
-            if journal is not None and ligne.startswith("STUDIO_EVT "):
+            if journal is not None and ligne.startswith(("STUDIO_EVT ", "STUDIO_FIN ")):
                 evenement_relais(ligne, journal)
                 continue
             m = re.search(motif, ligne, re.IGNORECASE)

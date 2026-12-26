@@ -210,7 +210,7 @@ test("Les incidents et la saturation ne renvoient jamais le détail privé", asy
   assert.equal(j.lire().at(-1)[2],"SATURE");
 });
 
-function simulerPilote(t, journal) {
+function simulerPilote(t, journal, terminer) {
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.now()});
   const enfants = [];
   function lancer(programme, args, options, fin) {
@@ -226,7 +226,7 @@ function simulerPilote(t, journal) {
     enfants.push(enfant);
     return enfant;
   }
-  const envoyer = fileCommandes((demande, repondre) => executer(demande, repondre, lancer),journal);
+  const envoyer = fileCommandes((demande, repondre) => executer(demande, repondre, lancer),journal,terminer);
   return {envoyer, enfants, commande:reduire(exemple(),skill)};
 }
 
@@ -345,6 +345,97 @@ test("Aucun délai supplémentaire sans ligne exacte du pilote pour une intentio
     assert.match(reponse.reponse.response.outputSpeech.text,/Pas de confirmation/,id);
     assert.doesNotMatch(JSON.stringify(reponse),/privé/);
   }
+});
+
+test("Le journal distingue une réponse prête de sa fin HTTP et d’une rupture prématurée", async () => {
+  const traces=collecteur(), commande=reduire(exemple(),skill);
+  let appels=0;
+  const envoyer=fileCommandes(async ()=>{appels++;return confirmation;},traces.noter);
+  const premier=Object.assign(new EventEmitter(),{statusCode:200});
+  await envoyer(commande,premier);
+  assert.deepEqual(traces.codes(),["RECU","REPONSE"]);
+  premier.emit("finish");
+  premier.emit("close");
+  assert.deepEqual(traces.codes(),["RECU","REPONSE","HTTP"]);
+  const second=new EventEmitter();
+  await envoyer(commande,second);
+  second.emit("close");
+  second.emit("finish");
+  assert.deepEqual(traces.codes().slice(-2),["DOUBLON","COUPURE"]);
+  await envoyer(commande,Object.assign(new EventEmitter(),{destroyed:true}));
+  assert.deepEqual(traces.codes().slice(-2),["DOUBLON","COUPURE"]);
+  assert.equal(appels,1);
+  assert.equal(new Set(traces.lire().map(ligne=>ligne[1])).size,1);
+});
+
+test("L’écriture des refus 400 et 503 ne se confond pas avec la réussite d’une commande",async ()=>{
+  const traces=collecteur(), commande=reduire(exemple(),skill);
+  let liberer;
+  const envoyer=fileCommandes(()=>new Promise(resolve=>{liberer=resolve;}),traces.noter);
+  const premier=envoyer(commande);
+  for(const [requete,statut,code] of [
+    [{...commande,id:"occupe"},503,"HTTPBUSY"],
+    [{...commande,demande:{}},400,"HTTPREFUS"]
+  ]){
+    const res=new EventEmitter();
+    res.statusCode=(await envoyer(requete,res)).statut;
+    assert.equal(res.statusCode,statut);
+    res.emit("finish");
+    assert.equal(traces.codes().at(-1),code);
+  }
+  liberer(confirmation);
+  await premier;
+  assert.deepEqual(traces.codes(),["RECU","OCCUPE","HTTPBUSY","CONFLIT","HTTPREFUS","REPONSE"]);
+});
+
+test("Sur délai ou avis anticipé, le canal privé marque une seule fin de dialogue par tour", async t => {
+  const traces=collecteur(), fins=[];
+  const {envoyer,enfants}=simulerPilote(t,traces.noter,ligne=>fins.push(ligne));
+  const e=exemple();
+  e.session.sessionId="session-test";
+  const commande=reduire(e,skill);
+  const ligne="STUDIO_FIN "+commande.demande.compte+" "+commande.demande.session+"\n";
+  const premier=envoyer(commande);
+  await Promise.resolve();
+  t.mock.timers.tick(6700);
+  await premier;
+  await envoyer(commande);
+  assert.deepEqual(fins,[ligne]);
+  const autre={...commande,id:"deuxieme"};
+  const avis=envoyer(autre);
+  await Promise.resolve();
+  enfants[1].stderr.emit("data","STUDIO_LECTURE_1\n");
+  t.mock.timers.tick(4700);
+  await avis;
+  await envoyer(autre);
+  assert.deepEqual(fins,[ligne,ligne]);
+  t.mock.timers.tick(14300);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(fins,[ligne,ligne]);
+  const rapide=envoyer({...commande,id:"troisieme"});
+  await Promise.resolve();
+  enfants[2].finir(null,{...confirmation,response:{shouldEndSession:false}});
+  await rapide;
+  assert.equal(fins.length,2);
+  assert.equal(enfants.length,3);
+  assert.ok(!JSON.stringify(traces.lire()).includes(commande.demande.session));
+  assert.ok(!JSON.stringify(traces.lire()).includes(commande.demande.compte));
+});
+
+test("Une erreur sans session valide ne peut pas clore une autre interaction",async ()=>{
+  const traces=collecteur(), fins=[], e=exemple();
+  const envoyer=fileCommandes(async()=>{throw new Error("fictif");},traces.noter,l=>fins.push(l));
+  const commande=reduire(e,skill);
+  await envoyer(commande);
+  await envoyer({...commande,id:"refus",demande:{...commande.demande,session:"autre\n"}});
+  assert.equal(fins.length,0);
+  e.session.sessionId="session-fictive";
+  const autre={...reduire(e,skill),id:"incident"};
+  await envoyer(autre);
+  await envoyer(autre);
+  assert.deepEqual(fins,["STUDIO_FIN "+autre.demande.compte+" "+autre.demande.session+"\n"]);
+  const indisponible=fileCommandes(async()=>{throw new Error();},traces.noter,()=>{throw new Error("pipe fermé");});
+  assert.equal((await indisponible(autre)).reponse.response.shouldEndSession,true);
 });
 
 function requete(port, options = {}) {

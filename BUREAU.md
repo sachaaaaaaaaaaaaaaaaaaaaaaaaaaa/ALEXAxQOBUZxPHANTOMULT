@@ -199,6 +199,8 @@ L’application envoie le jeton à l’[API Home Assistant](https://developers.h
 
 ## Commandes Alexa
 
+**Correctif 1.7.1** — Si vous installez ce correctif sur un autre PC, synchronisez le modèle une fois, même sans changer les pièces. Vérifiez ensuite « quelle musique joue », « mets la musique sur pause » et « reprends la musique ». Pour arrêter la lecture, dites « arrête la musique au salon ». « Stop » seul ferme le dialogue. Amazon peut aussi traiter « arrête tout » comme une fermeture.
+
 **Installer la skill** à l’étape 4 prépare le brouillon de base. La synchronisation ci-dessous compile les commandes pour les pièces et les raccourcis choisis. Faites-la à la première installation puis à chaque modification des noms ou des raccourcis. Le mode conversation et l’association d’un Echo se règlent sans recompiler le modèle.
 
 1. Enregistrez les modifications de **Pièces**, puis ouvrez **Commandes Alexa**. Arrêtez le relais s’il est actif.
@@ -504,7 +506,7 @@ La [demande transmise à une skill par Amazon](https://developer.amazon.com/en-U
 
 ![Codes HTTP, durée et réponse du relais dans un foyer fictif](docs/logs.png)
 
-**Réponse préparée** indique le résultat du pilote. Vérifiez la ligne du **Relais** pour savoir s’il a transmis cette réponse ou envoyé un avis d’attente entre-temps. En cas de doute, vérifiez l’état du lecteur avant de répéter une demande. L’absence de ligne peut aussi indiquer un autre relais actif, un disque indisponible ou une demande qui n’est pas parvenue à la skill.
+**Réponse préparée** indique le résultat du pilote. Le relais peut émettre un avis d’attente avant ce résultat. En 1.7.1, **Réponse prête** précède **Écriture HTTP terminée**. Cette dernière confirme la fin de l’écriture locale. Vérifiez séparément le résultat reçu dans le simulateur Amazon ou sur l’Echo. **Connexion HTTP interrompue** signale une coupure avant la fin de l’écriture. En cas de doute, vérifiez l’état du lecteur avant de répéter une demande. L’absence de ligne peut aussi indiquer un autre relais actif, un disque indisponible ou une demande qui n’est pas parvenue à la skill.
 
 ### Confidentialité et export
 

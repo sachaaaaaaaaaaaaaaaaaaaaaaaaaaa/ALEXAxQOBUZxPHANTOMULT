@@ -51,7 +51,7 @@ namespace StudioMaison
             Ligne("10:21:26.261","Music Assistant","Requête · players/get","POST");
             Ligne("10:21:26.295","Music Assistant","Réponse · players/get","En lecture · volume 4 %","ok",ms:34,code:200);
             Ligne("10:21:26.319","Dialogue","Réponse préparée","Session ouverte",prive:"Le morceau en cours est Horizon, par Camille Exemple.",ms:85);
-            Ligne("10:21:26.342","Relais","Réponse transmise à Alexa","Le relais a répondu à la demande.","ok",ms:225);
+            Ligne("10:21:26.342","Relais","Écriture HTTP terminée","Réponse écrite par le relais local. Réception par Amazon à confirmer.","ok",ms:225,code:200);
             return new Etat{{"ok",true},{"cle","fictive"},{"secondes",1470},{"premier",1},{"dernier",lignes.Count},
                 {"total",lignes.Count},{"evenements",lignes.Where(t=>t.Nombre("id")>args.Nombre("apres")).ToArray()}};
         }

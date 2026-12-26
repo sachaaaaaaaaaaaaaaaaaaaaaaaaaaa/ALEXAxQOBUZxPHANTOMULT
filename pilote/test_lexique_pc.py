@@ -76,6 +76,34 @@ class Lexique(unittest.TestCase):
                 ordre = suite_musicale(intention("MusiqueIci", recherche=texte), ZONES)
                 self.assertEqual(ordre, dict(action=action, valeur=valeur, zone=zone, destination=None))
 
+    def test_formulations_confondues_dans_le_profileur(self):
+        compilation = dict(phrases(["Salon", "Cuisine"]))
+        for texte, action in (
+                ("reprend la musique", "Reprendre"), ("remet la musique", "Reprendre"),
+                ("remets la musique", "Reprendre"), ("pause la musique", "Pause"),
+                ("mets la musique sur pause", "Pause"), ("mettre sur pause", "Pause"),
+                ("mets plus fort", "Monter"), ("mets moins fort", "Baisser"),
+                ("active le mode silencieux", "Muet"), ("enlève la sourdine", "Son"),
+                ("arrête le son", "Muet"), ("arrête dans 10 minutes", "Minuterie"),
+                ("mets une minuterie de 10 minutes", "Minuterie"), ("ne joue plus", "Arreter"),
+                ("mets la chanson suivante", "Suivant"), ("mets la chanson précédente", "Precedent"),
+                ("mets le mode aléatoire", "Aleatoire"), ("joue en boucle", "RepeterFile"),
+                ("quelle musique joue", "Info"), ("qu'est-ce que j'écoute", "Info"),
+                ("fais-moi écouter nuages", "Musique"), ("je veux écouter nuages", "Musique"),
+                ("peux-tu jouer nuages", "Musique"), ("peux-tu mettre nuages", "Musique"),
+                ("du nuages", "Artiste"), ("mets de la musique au salon", "Choisir")):
+            with self.subTest(texte=texte):
+                self.assertEqual(decoder(compilation[texte], ZONES)["action"], action)
+
+    def test_pas_de_lecture_parasite_et_recherche_polie(self):
+        for valeur in ("plus fort", "moins fort", "une minuterie de dix minutes", "sur pause",
+                       "le mode aléatoire", "en boucle"):
+            with self.subTest(valeur=valeur), self.assertRaises(Refus):
+                decoder(intention("MusiqueIci", recherche=valeur), ZONES)
+        for valeur in ("Nuages s'il te plaît", "Nuages, s’il vous plaît", "Nuages s'il te plait"):
+            self.assertEqual(decoder(intention("MusiqueIci", recherche=valeur), ZONES)["valeur"], "Nuages")
+        self.assertEqual(decoder(intention("MusiqueIci", recherche="le titre Pause"), ZONES)["action"], "Titre")
+
     def test_commandes_historiques_et_lieux_supplementaires(self):
         compilation = dict(phrases(["Salon", "Cuisine"]))
         for i in json.loads(MODELE.read_bytes())["interactionModel"]["languageModel"]["intents"]:

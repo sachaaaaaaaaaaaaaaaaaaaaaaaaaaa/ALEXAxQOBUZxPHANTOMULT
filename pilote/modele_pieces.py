@@ -211,7 +211,7 @@ def generer(zones, raccourcis=None):
              [*lieux, "pièce {zone}", "le {zone}", "la {zone}", "l {zone}", "{zone} s'il te plaît",
               "je choisis {zone}", "choisis {zone}", "je voudrais {zone}"] +
              [f"{verbe} {lieu}" for lieu in lieux if lieu != "{zone}"
-              for verbe in ("joue", "mets la musique", "de la musique")])
+              for verbe in ("joue", "mets la musique", "de la musique", "mets de la musique")])
     for action in COMMANDES:
         if action != "Pause":
             _ajouter(sorties, expressions, action + "Piece",
@@ -334,6 +334,7 @@ def _media(action, texte, zone, zones):
     texte = unicodedata.normalize("NFC", texte).replace("’", "'")
     # Alexa peut séparer l’apostrophe dans « d' attente » ou « l' entrée ».
     texte = re.sub(r"\s*'\s*", "'", texte)
+    texte = re.sub(r",? s'il (?:te|vous) pla[iî]t[.!?]?$", "", texte, flags=re.I)
     if action == "Musique":
         # « Joue au bureau » peut aussi arriver en recherche avec « au bureau »
         # comme unique valeur. Ce n'est jamais un titre à transmettre à Qobuz.
@@ -346,6 +347,8 @@ def _media(action, texte, zone, zones):
     if action == "Ajouter":
         texte = _sans_file(texte)
     texte, zone = _separer_recherche(texte, zone, zones, action != "Musique")
+    if zone and zone != "*" and action in ("Artiste", "Musique") and texte.casefold() in ("la musique", "de la musique"):
+        return "Choisir", "", zone
     if action == "Ajouter":
         texte = _sans_file(texte)
     if action == "Musique":
@@ -359,8 +362,11 @@ def _media(action, texte, zone, zones):
             if amorce:
                 action, texte = categorie, texte[len(amorce) + 1:]
                 break
-        if re.match(r"^(?:(?:le |la |en )?(?:pause|son|volume|musique|lecture|sourdine)|"
-                    r"(?:titre|morceau) (?:suivant|précédent))(?: |$)", texte, re.I):
+        if action == "Musique" and re.match(
+                r"^(?:(?:le |la |en )?(?:pause|son|volume|musique|lecture|sourdine)|"
+                r"(?:titre|morceau) (?:suivant|précédent)|(?:plus|moins) fort|(?:un|une) (?:minuterie|minuteur)|"
+                r"sur pause|en boucle|(?:le mode |en )aléatoire)(?: |$)",
+                texte, re.I):
             raise Refus(_INVALIDE)
     if not texte or len(texte) > 120:
         raise Refus("Précisez le titre, l’artiste, l’album ou la playlist.")
@@ -396,7 +402,14 @@ def _controle_au_lieu(expression, zones, zone=None, lieu="", origine=""):
                 if not expression.startswith(avant) or not expression.endswith(apres):
                     continue
                 nombre = expression[len(avant):len(expression) - len(apres)]
-                champs[nom] = {"value": _nombre_libre(nombre)}
+                if nom == "niveau" and "pour cent" not in apres:
+                    nombre = nombre.removesuffix(" pour cent")
+                try:
+                    champs[nom] = {"value": _nombre_libre(nombre)}
+                except Refus:
+                    # Une forme plus précise peut encore convenir, notamment
+                    # « pour cent » ou un lieu après le nombre.
+                    continue
             elif exemple != expression:
                 continue
             if zone is not None:
@@ -405,24 +418,58 @@ def _controle_au_lieu(expression, zones, zone=None, lieu="", origine=""):
             return decoder(dict(name=action + "Ici", slots=champs), zones)
 
 
+def _formulation_controle(expression):
+    """Normaliser uniquement le début de l'ordre. Conserver son lieu et son nombre."""
+    expression = re.sub(r"^(?:tu peux|peux[- ]tu|pourrais[- ]tu|je veux|je voudrais|j'aimerais) ", "", expression)
+    expression = re.sub(r"^(baisse|monte|diminue|augmente)r? (?:un peu )?", r"\1 ", expression)
+    expression = re.sub(r"^mettre ", "mets ", expression)
+    expression = re.sub(r"^mets le son (?=.+? a )", "mets le volume ", expression)
+    expression = re.sub(r"^(?:le son|le volume) a ", "volume a ", expression)
+    for motif, forme in (
+        (r"reprend|redemarre(?! la )", "reprends"),
+        (r"(?:la musique )?(?:sur |en )pause", "pause"),
+        (r"en sourdine", "sourdine"),
+        (r"joue en boucle", "lecture en boucle"),
+        (r"(?:mets )?le mode aleatoire", "active le mode aleatoire"),
+        (r"la suivante", "suivant"),
+        (r"(?:retourne a )?la precedente", "precedent"),
+        (r"c'est quoi (?:ce titre|ce morceau|la musique)", "quel est ce titre"),
+        (r"supprime le minuteur", "annule la minuterie"),
+    ):
+        remplace, nombre = re.subn(r"^(?:" + motif + r")(?= |$)", forme, expression)
+        if nombre:
+            return remplace
+    return expression
+
+
 def _controle_libre(expression, zones):
     """Réutiliser le lexique fermé quand Alexa a rempli le champ musical."""
-    for zone in zones:
-        if _sans_accents(_oral(zone)) in expression:
-            for lieu, origine in _lieux(zone):
-                ordre = _controle_au_lieu(expression, zones, zone, lieu, origine)
-                if ordre:
-                    return ordre
-    ordre = _controle_au_lieu(expression, zones)
-    if ordre:
-        return ordre
+    # Une formulation publiée est prioritaire sur les synonymes du champ libre.
+    normalise = _formulation_controle(expression)
+    for mots in dict.fromkeys((expression, normalise)):
+        for zone in zones:
+            oral = _oral(zone)
+            for nom in dict.fromkeys((oral, zone.lower())):
+                if _sans_accents(nom) not in mots:
+                    continue
+                for lieu, origine in _lieux(zone):
+                    ordre = _controle_au_lieu(mots, zones, zone, lieu.replace(oral, nom), origine.replace(oral, nom))
+                    if ordre:
+                        return ordre
+        ordre = _controle_au_lieu(mots, zones)
+        if ordre:
+            return ordre
     # Un ordre mal formé ou portant sur une autre sortie ne doit jamais
     # remplacer la file par une recherche du texte de cet ordre.
     if re.match(r"^(?:annule|arreter?|stop(?:pe)?|couper?|remets|retablis|monter?|baisser?|"
-                r"reprends|reprendre|continue la musique|relance la musique|"
-                r"augmenter?|diminuer?|regler?|plus fort|moins fort|minuterie|programme un arret|"
+                r"reprends|reprendre|continue|relance la musique|redemarre|"
+                r"augmenter?|diminuer?|regler?|(?:un peu )?(?:plus|moins) fort|minuterie|programme un arret|"
                 r"active|desactive|repete|melange|ajouter?|transferer?|deplace|fais passer|"
-                r"mets dans la file|supprime la minuterie)(?: |$)", expression):
+                r"pause|volume|suivante?|precedente?|lecture en boucle|ne joue|ne mets|"
+                r"quel(?:le)? (?:est|titre|morceau|musique|chanson)|c'est quoi|qu'est[- ]ce|qui chante|"
+                r"minuteur|supprime la minuterie|passe a la (?:suivante|precedente)|"
+                r"mets (?:dans la file|le mode|le son|le volume|la musique|sur pause|la chanson (?:suivante|precedente)))"
+                r"(?: |$)", normalise):
         raise Refus(_INVALIDE)
     return None
 
@@ -433,18 +480,13 @@ def suite_musicale(intention, zones, *, profil=None, piece=None):
         return decoder(intention, zones)
     expression = _champs(intention, {"recherche"})["recherche"]
     expression = re.sub(r"\s*['’]\s*", "'", expression)
-    expression = re.sub(r" s'il te pla[iî]t$", "", expression, flags=re.I)
+    expression = re.sub(r"^s'il (?:te|vous) pla[iî]t,? ", "", expression, flags=re.I)
+    expression = re.sub(r",? s'il (?:te|vous) pla[iî]t[.!?]?$", "", expression, flags=re.I)
     # Certaines réponses au champ libre comprennent aussi le verbe.
-    texte = re.sub(r"^(?:je voudrais écouter|je veux écouter|écoute|joue|mets|lance|jouer|mettre|lancer) +",
+    texte = re.sub(r"^(?:(?:je voudrais|je veux|j'aimerais|tu peux|peux[- ]tu|pourrais[- ]tu|fais[- ]moi) )?"
+                   r"(?:[ée]couter?|jouer?|mets|lancer?|mettre) +",
                    "", expression, flags=re.I)
-    cle = _sans_accents(texte)
-    if cle in ("annuler", "annule", "stop", "arrete", "quitte", "non", "rien", "laisse tomber"):
-        return dict(action="AnnulerChoix", zone=None, valeur="", destination=None)
-    if cle in ("joue", "mets", "lance", "jouer", "musique", "la musique", "de la musique",
-               "un titre", "un artiste", "un album", "une playlist", "euh", "oui", "s'il te plait"):
-        categorie = {"un titre": "Titre", "un artiste": "Artiste", "un album": "Album",
-                     "une playlist": "Playlist"}.get(cle, "")
-        return dict(action="Choisir", zone=None, valeur=categorie, destination=None)
+    cle = _sans_accents(texte).rstrip(" .!?")
     if profil and profil.get("raccourcis_alexa"):
         from raccourcis_pc import raccourci_dicte
         raccourci = raccourci_dicte(expression, profil)
@@ -452,17 +494,31 @@ def suite_musicale(intention, zones, *, profil=None, piece=None):
             if raccourci["zone"] != piece:
                 raise Refus("Précisez la pièce associée à ce raccourci.")
             return raccourci
-    mots = _sans_accents(expression)
+    if cle in ("annuler", "annule", "stop", "arrete", "quitte", "non", "rien", "laisse tomber",
+               "ne mets rien", "merci", "non merci", "non, merci", "merci beaucoup", "merci bien",
+               "d'accord", "ok", "c'est bon"):
+        return dict(action="AnnulerChoix", zone=None, valeur="", destination=None)
+    if cle in ("joue", "mets", "lance", "jouer", "musique", "la musique", "de la musique",
+               "un titre", "un artiste", "un album", "une playlist", "euh", "oui", "s'il te plait", "s'il vous plait"):
+        categorie = {"un titre": "Titre", "un artiste": "Artiste", "un album": "Album",
+                     "une playlist": "Playlist"}.get(cle, "")
+        return dict(action="Choisir", zone=None, valeur=categorie, destination=None)
+    mots = _sans_accents(expression).rstrip(" .!?")
+    choix, correction = re.subn(r"^(?:non(?:,? plutot)?|plutot),?(?: |$)", "", mots)
+    pieces = []
+    prononce = _oral(choix)
     for zone in zones:
-        if mots in {_sans_accents(re.sub(r"^(?:dans |sur )", "", lieu)) for lieu, _ in _lieux(zone)}:
-            return dict(action="Choisir", zone=zone, valeur="", destination=None)
-    mots = re.sub(r"^(?:tu peux|peux[- ]tu) ", "", mots)
-    mots = {
-        "un peu moins fort": "moins fort", "un peu plus fort": "plus fort",
-        "quelle musique joue": "quel est le titre en cours", "quel est le titre": "quel est ce titre",
-        "suivante": "suivant", "passe a la suivante": "suivant",
-        "precedente": "precedent", "passe a la precedente": "precedent",
-    }.get(mots, mots)
+        lieux = {_oral(zone)}
+        for lieu, _ in _lieux(zone):
+            lieux.update((lieu, re.sub(r"^(?:dans |sur )", "", lieu)))
+        if prononce in map(_sans_accents, lieux):
+            pieces.append(zone)
+    if len(pieces) > 1:
+        raise Refus(_INVALIDE)
+    if pieces:
+        return dict(action="Choisir", zone=pieces[0], valeur="", destination=None)
+    if correction:
+        raise Refus(_INCONNUE)
     controle = _controle_libre(mots, zones)
     if controle:
         return controle

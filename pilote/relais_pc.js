@@ -117,40 +117,61 @@ function executer(demande, repondre, lancer = execFile) {
   });
 }
 
-function fileCommandes(execution, journal) {
+function suivreHttp(res, noter) {
+  // finish signifie remise au transport local, pas réception par Amazon.
+  // Une fermeture après finish est normale, même sur une nouvelle tentative.
+  let fini = false;
+  function bilan(code) {
+    if (fini) return;
+    fini = true;
+    noter(code);
+  }
+  res.once("finish", () => bilan(res.statusCode === 503 ? "HTTPBUSY" :
+    res.statusCode === 400 ? "HTTPREFUS" : "HTTP"));
+  res.once("close", () => bilan("COUPURE"));
+  res.once("error", () => bilan("COUPURE"));
+  if (res.destroyed) bilan("COUPURE");
+}
+
+function fileCommandes(execution, journal, terminer) {
   const vues = new Map();
   let occupe = false;
-  return async ({id, date, demande, raison}) => {
+  return async ({id, date, demande, raison}, res) => {
     const maintenant = Date.now();
     // L'appelant a vérifié la signature. Aucun texte de la requête, de la
     // réponse ou d'une exception ne traverse le canal de diagnostic.
     let trace;
-    function noter(code, tour = trace) {
+    function noter(code) {
       if (!journal) return;
       try {
-        if (!tour) tour = trace = randomBytes(6).toString("hex");
+        if (!trace) trace = randomBytes(6).toString("hex");
         const ms = Math.max(0, Math.min(999999, Date.now() - maintenant));
-        journal("STUDIO_EVT " + tour + " " + code + " " + ms + "\n");
+        journal("STUDIO_EVT " + trace + " " + code + " " + ms + "\n");
       } catch { /* L'indisponibilité du journal n'interrompt pas une commande. */ }
     }
-    if (Math.abs(maintenant - date) > TOLERANCE) { noter("EXPIRE"); return {statut: 400}; }
+    function debut(code, origine) {
+      trace = origine;
+      noter(code);
+      if (journal && res) suivreHttp(res, noter);
+    }
+    if (Math.abs(maintenant - date) > TOLERANCE) { debut("EXPIRE"); return {statut: 400}; }
     for (const [cle, entree] of vues) {
       if (entree.expiration < maintenant && entree.terminee) vues.delete(cle);
     }
     const signature = empreinte(JSON.stringify(demande));
     const precedente = vues.get(id);
     if (precedente) {
-      if (precedente.signature !== signature) { noter("CONFLIT"); return {statut: 400}; }
-      noter("DOUBLON", precedente.trace);
+      if (precedente.signature !== signature) { debut("CONFLIT"); return {statut: 400}; }
+      debut("DOUBLON", precedente.trace);
       return precedente.resultat;
     }
     // Ne jamais évincer une entrée encore valable pour accepter une nouvelle commande.
     if (occupe || vues.size >= 512) {
-      noter(occupe ? "OCCUPE" : "SATURE");
+      debut(occupe ? "OCCUPE" : "SATURE");
       return {statut: 503};
     }
     occupe = true;
-    noter("RECU");
+    debut("RECU");
     const entree = {signature, trace, expiration: maintenant + 2 * TOLERANCE};
     const pilote = trace ? {...demande, trace} : demande;
     if (trace && raison) pilote.raison = raison;
@@ -161,6 +182,15 @@ function fileCommandes(execution, journal) {
       function repondre(reponse, code) {
         if (transmis) return;
         transmis = true;
+        // Python n'a pas choisi la fermeture sur un avis anticipé ou un repli.
+        // Seuls les deux condensats calculés après validation transitent sur le
+        // tube privé du superviseur, séparément des événements de diagnostic.
+        if (terminer && (code === "ATTENTE" || code === "SECOURS") &&
+            reponse.response.shouldEndSession === true &&
+            /^[a-f0-9]{64}$/.test(demande.compte) && /^[a-f0-9]{64}$/.test(demande.session)) {
+          try { terminer("STUDIO_FIN " + demande.compte + " " + demande.session + "\n"); }
+          catch { /* La durée de secours du superviseur reste applicable. */ }
+        }
         noter(code);
         resolve({statut: 200, reponse});
       }
@@ -192,9 +222,13 @@ function creerServeur() {
   const journal = process.env.STUDIO_JOURNAL === "1" ? ligne => {
     if (process.stdout.writable && !process.stdout.writableNeedDrain) process.stdout.write(ligne);
   } : null;
-  const dispatcher = fileCommandes(executer, journal);
+  const finPrivee = process.env.STUDIO_JOURNAL === "1" ? ligne => {
+    if (process.stdout.writable) process.stdout.write(ligne);
+  } : null;
+  const dispatcher = fileCommandes(executer, journal, finPrivee);
   const serveur = http.createServer({requestTimeout: 8000, headersTimeout: 5000}, async (req, res) => {
     function finir(statut, reponse) {
+      if (res.destroyed || res.writableEnded) return;
       res.writeHead(statut, {"Content-Type": "application/json", "Cache-Control": "no-store",
                              "Connection": "close", "X-Content-Type-Options": "nosniff"});
       res.end(reponse ? JSON.stringify(reponse) : "");
@@ -225,7 +259,7 @@ function creerServeur() {
       await dates.verify(texte);
       // Vérifier le texte UTF-8 d’origine, sans jamais sérialiser à nouveau le JSON reçu.
       await signatures.verify(texte, req.headers);
-      const {statut, reponse} = await dispatcher(commande);
+      const {statut, reponse} = await dispatcher(commande, res);
       finir(statut, reponse);
     } catch {
       if (!res.headersSent) finir(400);

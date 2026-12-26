@@ -11,11 +11,15 @@ _RELAIS = {
     "OCCUPE": ("Relais occupé", "La commande précédente est toujours en cours. HTTP 503.", "alerte"),
     "SATURE": ("File saturée", "Trop de demandes rapprochées. HTTP 503.", "erreur"),
     "EXPIRE": ("Demande expirée", "Horodatage hors délai. HTTP 400.", "alerte"),
-    "ATTENTE": ("Avis envoyé à Alexa", "Demande de lecture envoyée. Patientez, je n’ai pas encore la confirmation.", "alerte"),
-    "REPONSE": ("Réponse transmise à Alexa", "Le relais a répondu à la demande.", "ok"),
+    "ATTENTE": ("Avis d’attente prêt", "Demande de lecture envoyée. Patientez, je n’ai pas encore la confirmation.", "alerte"),
+    "REPONSE": ("Réponse prête", "Le pilote a remis sa réponse au relais local.", "info"),
+    "HTTP": ("Écriture HTTP terminée", "Réponse écrite par le relais local. Réception par Amazon à confirmer.", "ok"),
+    "HTTPREFUS": ("Écriture HTTP terminée", "Le relais local a refusé la demande.", "alerte"),
+    "HTTPBUSY": ("Écriture HTTP terminée", "Le relais local a signalé son indisponibilité.", "alerte"),
+    "COUPURE": ("Connexion HTTP interrompue", "Écriture incomplète. Vérifiez le lecteur avant de répéter.", "erreur"),
     "DELAI": ("Délai du pilote dépassé", "Vérifiez l’état du lecteur avant de répéter.", "erreur"),
     "ECHEC": ("Échec du pilote", "Réponse absente ou invalide.", "erreur"),
-    "SECOURS": ("Réponse de secours", "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter.", "alerte"),
+    "SECOURS": ("Réponse de secours prête", "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter.", "alerte"),
 }
 _DEMANDES = {"LaunchRequest": "Ouverture de la skill", "IntentRequest": "Demande Alexa",
              "SessionEndedRequest": "Fin de session"}
@@ -24,10 +28,19 @@ _RAISONS = {"USER_INITIATED": "Fin demandée par l’utilisateur", "ERROR": "Err
 
 
 def evenement_relais(ligne, profil):
+    # Ce signal privé ne devient jamais une ligne du journal. Le superviseur
+    # contrôle à nouveau le foyer et la session avant de borner l'interruption.
+    fin = re.fullmatch(r"STUDIO_FIN ([a-f0-9]{64}) ([a-f0-9]{64})\n?", ligne)
+    if fin:
+        if not profil.get("alexa_desactivee") and fin[1] == profil.get("compte"):
+            from interruption_pc import terminer
+            terminer(profil, fin[2])
+        return
     trace = re.fullmatch(r"STUDIO_EVT ([a-f0-9]{12}) ([A-Z]{1,12}) ([0-9]{1,6})\n?", ligne)
     if trace and trace[2] in _RELAIS:
         with suivi(profil, tour=trace[1]):
-            noter("Relais", *_RELAIS[trace[2]], duree_ms=int(trace[3]))
+            code = {"HTTP": 200, "HTTPREFUS": 400, "HTTPBUSY": 503}.get(trace[2])
+            noter("Relais", *_RELAIS[trace[2]], duree_ms=int(trace[3]), code=code)
 
 
 def _demande(demande):
