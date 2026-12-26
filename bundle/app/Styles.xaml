@@ -106,4 +106,28 @@
       </ControlTemplate></Setter.Value>
     </Setter>
   </Style>
+  <DataTemplate x:Key="TraceLocale">
+    <Border BorderBrush="#E5EEEA" BorderThickness="0,0,0,1" Padding="6,9,5,9">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="101"/><ColumnDefinition Width="132"/>
+          <ColumnDefinition Width="*"/><ColumnDefinition Width="75"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Heure}" FontFamily="Consolas" FontSize="13" Foreground="#526C65" Margin="0,3,0,0" ToolTip="{Binding Date}"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0">
+          <Ellipse Width="7" Height="7" Fill="{Binding Couleur}" Margin="0,0,7,0" ToolTip="{Binding Niveau}"/>
+          <TextBlock Text="{Binding Source}" FontWeight="SemiBold" Foreground="#284B43" FontSize="13"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Margin="0,0,6,0">
+          <TextBlock Text="{Binding Titre}" FontSize="14" Foreground="{Binding Encre}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Detail}" FontSize="13" Foreground="#526C65" TextWrapping="Wrap" Margin="0,3,0,0" Visibility="{Binding AvecDetail}"/>
+          <TextBlock Text="{Binding Prive}" FontSize="14" Foreground="#07594B" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding AvecPrive}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Top">
+          <TextBlock Text="{Binding Duree}" FontSize="13" FontFamily="Consolas" Foreground="#526C65" TextAlignment="Right"/>
+          <TextBlock Text="{Binding Code}" FontSize="12" Foreground="{Binding Couleur}" FontWeight="SemiBold" TextAlignment="Right"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </DataTemplate>
 </ResourceDictionary>

@@ -57,6 +57,77 @@ def adresse_privee(adresse):
     return str(ip)
 
 
+# Les chemins et objets reçus ne sont jamais recopiés dans le journal.
+_OPERATIONS = frozenset({
+    "info", "providers", "players/all", "players/get", "config/players/get_value",
+    "music/search", "music/favorites/add_item", "players/cmd/volume_set", "players/cmd/volume_mute",
+    "player_queues/get", "player_queues/items", "player_queues/play_media", "player_queues/play",
+    "player_queues/pause", "player_queues/stop", "player_queues/next", "player_queues/previous",
+    "player_queues/shuffle", "player_queues/repeat", "player_queues/transfer",
+})
+_GENRES = {"track": "titre", "artist": "artiste", "album": "album", "playlist": "playlist"}
+_ECHECS = {
+    "non_envoye": "Délai dépassé avant envoi.",
+    "refus": "Requête HTTP refusée.",
+    "identite": "Identité du serveur non confirmée.",
+    "delai": "Délai de réponse dépassé.",
+    "connexion": "Connexion interrompue.",
+    "reponse_invalide": "Réponse illisible.",
+    "trop_longue": "Réponse trop longue.",
+    "erreur_ma": "Music Assistant a signalé un échec de la commande.",
+}
+
+
+def _resume_api(operation, objet):
+    if operation == "info":
+        return "Identité du serveur vérifiée."
+    if operation == "music/search" and isinstance(objet, dict):
+        totaux = []
+        for genre, nom in _GENRES.items():
+            items = objet.get(genre + "s")
+            if isinstance(items, list):
+                totaux.append(f"{len(items)} {nom}{'s' if len(items) > 1 else ''}")
+        return " · ".join(totaux) or "Aucune liste de résultats."
+    if operation in ("players/get", "player_queues/get") and isinstance(objet, dict):
+        etat = objet.get("playback_state") if operation == "players/get" else objet.get("state")
+        etats = {"playing": "En lecture", "paused": "En pause", "idle": "Au repos"}
+        infos = [etats[etat]] if isinstance(etat, str) and etat in etats else []
+        niveau = objet.get("volume_level")
+        if type(niveau) is int and 0 <= niveau <= 100:
+            infos.append(f"volume {niveau} %")
+        if objet.get("volume_muted") is True:
+            infos.append("sourdine")
+        nombre = objet.get("items")
+        if operation == "player_queues/get" and type(nombre) is int and 0 <= nombre <= 1_000_000:
+            infos.append(f"{nombre} élément{'s' if nombre > 1 else ''}")
+        if infos:
+            return " · ".join(infos)
+    if operation in ("players/all", "providers", "player_queues/items") and isinstance(objet, list):
+        return f"{len(objet)} élément{'s' if len(objet) > 1 else ''}"
+    return "Réponse reçue."
+
+
+def _fin_api(trace, bilan, statut=None, objet=None, etape=None):
+    if not trace:
+        return
+    try:
+        noter, source, operation, debut = trace
+        duree = round((time.perf_counter() - debut) * 1000)
+        if bilan == "ok":
+            detail = _resume_api(operation, objet)
+        elif statut in (401, 403):
+            detail = "Accès refusé par Music Assistant."
+        else:
+            detail = _ECHECS[bilan]
+            if bilan in ("delai", "connexion") and etape:
+                detail += " Envoi non confirmé." if etape == "envoi" else " Requête déjà envoyée."
+        sens = "Réponse" if statut is not None else "Échec"
+        noter(source, sens + " · " + operation, detail,
+              niveau="ok" if bilan == "ok" else "erreur", code=statut, duree_ms=duree)
+    except Exception:
+        pass  # Une indisponibilité du journal ne modifie jamais la réponse du lecteur.
+
+
 class MusicAssistant:
     def __init__(self, adresse, jeton=None, delai=6, *, lecture_envoyee=None):
         self.adresse = adresse_privee(adresse)
@@ -64,29 +135,74 @@ class MusicAssistant:
         self.fin = time.monotonic() + delai
         self.lecture_envoyee = lecture_envoyee
 
+    def _debut_api(self, commande, args):
+        try:
+            from journal_pc import en_cours, noter
+            if not en_cours():
+                return None
+            operation = commande if commande in _OPERATIONS else "autre opération"
+            source = "Qobuz" if operation == "music/search" else "Music Assistant"
+            detail = "GET" if operation == "info" else "POST"
+            prive = ""
+            if operation == "music/search":
+                types = args.get("media_types")
+                if isinstance(types, list) and len(types) == 1 and types[0] in _GENRES:
+                    detail += " · Recherche par " + _GENRES[types[0]] + " via Music Assistant"
+                texte = args.get("search_query")
+                if (isinstance(texte, str) and texte.isprintable() and len(texte) <= 120
+                        and not any(c in texte for c in "/\\:") and not (self.jeton and self.jeton in texte)):
+                    prive = texte
+            elif operation == "players/cmd/volume_set":
+                niveau = args.get("volume_level")
+                if type(niveau) is int and 0 <= niveau <= 100:
+                    detail += f" · Volume demandé {niveau} %"
+            elif operation == "players/cmd/volume_mute" and type(args.get("muted")) is bool:
+                detail += " · Activer la sourdine" if args["muted"] else " · Désactiver la sourdine"
+            elif operation == "player_queues/play_media":
+                if args.get("option") == "replace":
+                    detail += " · Remplacer la file"
+                elif args.get("option") == "add":
+                    detail += " · Ajouter à la file"
+            noter(source, "Requête · " + operation, detail, prive=prive)
+            return noter, source, operation, time.perf_counter()
+        except Exception:
+            return None  # Les journaux sont facultatifs, y compris au démarrage.
+
     def verifier_serveur(self, attendu=None):
         # Détecter une réattribution DHCP avant le premier envoi du jeton.
+        trace = self._debut_api("info", {})
+        statut, bilan = None, "connexion"
         connexion = HTTPConnection(self.adresse, 8095, timeout=2)
         try:
             connexion.request("GET", "/info")
             reponse = connexion.getresponse()
+            statut = reponse.status
             info = json.loads(reponse.read(65536)) if reponse.status == 200 else {}
             identifiant = info.get("server_id") if isinstance(info, dict) else None
             if not isinstance(identifiant, str) or not identifiant or (attendu and attendu != identifiant):
+                bilan = "identite" if statut == 200 else "refus"
                 raise ErreurPC("Le serveur Music Assistant a changé. Vérifiez la VM avant de reconnecter le PC.")
+            bilan = "ok"
             return identifiant
-        except (HTTPException, OSError, ValueError):
+        except (HTTPException, OSError, ValueError) as erreur:
+            if isinstance(erreur, TimeoutError):
+                bilan = "delai"
+            elif isinstance(erreur, ValueError):
+                bilan = "reponse_invalide"
             raise ErreurPC("Impossible d’identifier le serveur Music Assistant.") from None
         finally:
             connexion.close()
+            _fin_api(trace, bilan, statut)
 
     def __call__(self, commande, **args):
+        trace = self._debut_api(commande, args)
         debut = time.monotonic()
         reste = self.fin - debut
         recherche = commande == "music/search"
         lecture = commande == "player_queues/play_media" and args.get("option") == "replace"
         suivre = self.lecture_envoyee is not None and (recherche or lecture)
         if reste < 0.15:
+            _fin_api(trace, "non_envoye")
             if suivre:
                 raise ErreurPC("La préparation a pris trop de temps. Aucune lecture envoyée.")
             raise ErreurPC("Délai dépassé. Vérifiez le lecteur avant de répéter.")
@@ -96,6 +212,7 @@ class MusicAssistant:
         corps = json.dumps({"message_id": secrets.token_hex(8), "command": commande, "args": args})
         connexion = HTTPConnection(self.adresse, 8095, timeout=reste)
         etape, bilan = "envoi", "refus"
+        statut = objet = None
         try:
             connexion.request("POST", "/api", corps, entetes)
             etape = "attente"
@@ -106,6 +223,7 @@ class MusicAssistant:
                 if connexion.sock is not None:
                     connexion.sock.settimeout(max(0.15, self.fin + 10 - time.monotonic()))
             reponse = connexion.getresponse()
+            statut = reponse.status
             if reponse.status in (401, 403):
                 raise ErreurPC("Autorisez à nouveau Music Assistant sur ce PC.")
             if not 200 <= reponse.status < 300:
@@ -113,10 +231,12 @@ class MusicAssistant:
             etape = "reception"
             data = reponse.read(4 * 1024 * 1024 + 1)
             if len(data) > 4 * 1024 * 1024:
+                bilan = "trop_longue"
                 raise ErreurPC("Réponse trop longue de Music Assistant.")
             etape = "decodage"
             objet = json.loads(data) if data else None
             if isinstance(objet, dict) and objet.get("error_code"):
+                bilan = "erreur_ma"
                 raise ErreurPC("La commande a échoué dans Music Assistant.")
             bilan = "ok"
             return objet
@@ -139,6 +259,7 @@ class MusicAssistant:
             connexion.close()
             if suivre:
                 _diagnostic_lecture("recherche" if recherche else "lecture", etape, bilan, debut)
+            _fin_api(trace, bilan, statut, objet, etape)
 
 
 def _diagnostic_lecture(operation, etape, bilan, debut):

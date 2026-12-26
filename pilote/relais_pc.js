@@ -4,13 +4,15 @@
 const http = require("node:http");
 const { isUtf8 } = require("node:buffer");
 const { execFile } = require("node:child_process");
-const { createHash } = require("node:crypto");
+const { createHash, randomBytes } = require("node:crypto");
 const { isAbsolute } = require("node:path");
 const { SkillRequestSignatureVerifier, TimestampVerifier } = require("ask-sdk-express-adapter");
 
 const TOLERANCE = 150_000;
 const MAX_CORPS = 64 * 1024;
 const TYPES = new Set(["LaunchRequest", "IntentRequest", "SessionEndedRequest"]);
+const FINS = new Set(["USER_INITIATED", "ERROR", "EXCEEDED_MAX_REPROMPTS"]);
+class DelaiPilote extends Error {}
 const empreinte = texte => createHash("sha256").update(texte).digest("hex");
 
 function reduire(enveloppe, skill) {
@@ -53,17 +55,23 @@ function reduire(enveloppe, skill) {
       demande.appareil = empreinte(JSON.stringify([skill, utilisateur, "echo", appareil]));
     }
   }
-  return {id: req.requestId, date, demande};
+  const commande = {id: req.requestId, date, demande};
+  // La raison du diagnostic reste hors de l'empreinte de déduplication.
+  if (req.type === "SessionEndedRequest" && FINS.has(req.reason)) commande.raison = req.reason;
+  return commande;
 }
 
 function executer(demande, repondre, lancer = execFile) {
   return new Promise((resolve, reject) => {
-    let signal = "", attente = false, interrompu = false;
+    let signal = "", attente = false, interrompu = false, delai = false;
     const enfant = lancer(process.env.STUDIO_PYTHON, ["-B", process.env.STUDIO_SCRIPT, "--requete"],
       {encoding: "utf8", windowsHide: true, timeout: 19000, maxBuffer: 32768, shell: false},
       (erreur, sortie) => {
         clearTimeout(preavis);
         clearTimeout(limite);
+        // Délai de préparation ou expiration du processus après l'avis de lecture.
+        if (delai || (!interrompu && enfant.killed && erreur && erreur.code == null))
+          return reject(new DelaiPilote());
         if (erreur) return reject(erreur);
         if (interrompu) return reject(new Error("Commande interrompue"));
         try {
@@ -90,7 +98,9 @@ function executer(demande, repondre, lancer = execFile) {
       }});
     }
     const preavis = setTimeout(() => { attente = true; prevenir(); }, 4700);
-    const limite = setTimeout(() => { if (!lectureEnvoyee()) interrompre(); }, 6700);
+    const limite = setTimeout(() => {
+      if (!lectureEnvoyee()) { delai = true; interrompre(); }
+    }, 6700);
     // Une seule ligne ASCII exacte, même si le tube la fournit en plusieurs blocs.
     // Les diagnostics et le contenu de la demande ne peuvent pas servir de signal.
     enfant.stderr.on("data", bloc => {
@@ -107,36 +117,64 @@ function executer(demande, repondre, lancer = execFile) {
   });
 }
 
-function fileCommandes(execution) {
+function fileCommandes(execution, journal) {
   const vues = new Map();
   let occupe = false;
-  return async ({id, date, demande}) => {
+  return async ({id, date, demande, raison}) => {
     const maintenant = Date.now();
-    if (Math.abs(maintenant - date) > TOLERANCE) return {statut: 400};
+    // L'appelant a vérifié la signature. Aucun texte de la requête, de la
+    // réponse ou d'une exception ne traverse le canal de diagnostic.
+    let trace;
+    function noter(code, tour = trace) {
+      if (!journal) return;
+      try {
+        if (!tour) tour = trace = randomBytes(6).toString("hex");
+        const ms = Math.max(0, Math.min(999999, Date.now() - maintenant));
+        journal("STUDIO_EVT " + tour + " " + code + " " + ms + "\n");
+      } catch { /* L'indisponibilité du journal n'interrompt pas une commande. */ }
+    }
+    if (Math.abs(maintenant - date) > TOLERANCE) { noter("EXPIRE"); return {statut: 400}; }
     for (const [cle, entree] of vues) {
       if (entree.expiration < maintenant && entree.terminee) vues.delete(cle);
     }
     const signature = empreinte(JSON.stringify(demande));
     const precedente = vues.get(id);
     if (precedente) {
-      if (precedente.signature !== signature) return {statut: 400};
+      if (precedente.signature !== signature) { noter("CONFLIT"); return {statut: 400}; }
+      noter("DOUBLON", precedente.trace);
       return precedente.resultat;
     }
     // Ne jamais évincer une entrée encore valable pour accepter une nouvelle commande.
-    if (occupe || vues.size >= 512) return {statut: 503};
+    if (occupe || vues.size >= 512) {
+      noter(occupe ? "OCCUPE" : "SATURE");
+      return {statut: 503};
+    }
     occupe = true;
-    const entree = {signature, expiration: maintenant + 2 * TOLERANCE};
+    noter("RECU");
+    const entree = {signature, trace, expiration: maintenant + 2 * TOLERANCE};
+    const pilote = trace ? {...demande, trace} : demande;
+    if (trace && raison) pilote.raison = raison;
     // Une seule réponse, conservée aussi pour les doublons. Le processus peut
     // continuer après l'avis d'attente et reste alors le seul à pouvoir agir.
     entree.resultat = new Promise(resolve => {
-      const repondre = reponse => resolve({statut: 200, reponse});
-      Promise.resolve().then(() => execution(demande, repondre))
-        .catch(() => ({version: "1.0", response: {
-          shouldEndSession: true, outputSpeech: {type: "PlainText",
-            text: "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter."}
-        }}))
+      let transmis = false, secours = false;
+      function repondre(reponse, code) {
+        if (transmis) return;
+        transmis = true;
+        noter(code);
+        resolve({statut: 200, reponse});
+      }
+      Promise.resolve().then(() => execution(pilote, avis => repondre(avis, "ATTENTE")))
+        .catch(erreur => {
+          noter(erreur instanceof DelaiPilote ? "DELAI" : "ECHEC");
+          secours = true;
+          return {version: "1.0", response: {
+            shouldEndSession: true, outputSpeech: {type: "PlainText",
+              text: "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter."}
+          }};
+        })
         .finally(() => { occupe = false; entree.terminee = true; })
-        .then(repondre);
+        .then(reponse => repondre(reponse, secours ? "SECOURS" : "REPONSE"));
     });
     vues.set(id, entree);
     return entree.resultat;
@@ -151,7 +189,10 @@ function creerServeur() {
       !isAbsolute(python || "") || !isAbsolute(script || "")) throw new Error("Configuration invalide");
   const signatures = new SkillRequestSignatureVerifier();
   const dates = new TimestampVerifier(TOLERANCE);
-  const dispatcher = fileCommandes(executer);
+  const journal = process.env.STUDIO_JOURNAL === "1" ? ligne => {
+    if (process.stdout.writable && !process.stdout.writableNeedDrain) process.stdout.write(ligne);
+  } : null;
+  const dispatcher = fileCommandes(executer, journal);
   const serveur = http.createServer({requestTimeout: 8000, headersTimeout: 5000}, async (req, res) => {
     function finir(statut, reponse) {
       res.writeHead(statut, {"Content-Type": "application/json", "Cache-Control": "no-store",
@@ -197,6 +238,7 @@ function creerServeur() {
 
 if (require.main === module) {
   try {
+    if (process.env.STUDIO_JOURNAL === "1") process.stdout.on("error", () => {});
     const serveur = creerServeur();
     serveur.on("error", () => process.exit(1));
     serveur.listen(process.env.STUDIO_SONDE ? 17831 : 0, "127.0.0.1",

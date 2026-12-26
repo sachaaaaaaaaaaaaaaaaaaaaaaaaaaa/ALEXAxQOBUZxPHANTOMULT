@@ -364,7 +364,9 @@ def main():
         demande = sys.stdin.buffer.read(8193)
         if len(demande) > 8192:
             raise ValueError("Demande trop longue.")
-        resultat = executer(json.loads(demande))
+        from journal_pc import suivi
+        with suivi():
+            resultat = executer(json.loads(demande))
     except (ValueError, RecursionError, OSError):
         resultat = reponse("Demande Alexa invalide.", ok=False, autorise=False)
     sys.stdout.buffer.write((json.dumps(resultat, ensure_ascii=False) + "\n").encode("utf-8"))

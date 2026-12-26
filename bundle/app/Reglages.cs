@@ -80,7 +80,7 @@ namespace StudioMaison
             };
             return P(Bilan(),Trou(0,16),EtatSysteme(),Trou(0,16),Boite(P(Duo(T("Installation Windows",18,Encre,650),verif),Trou(0,9),etatPC,Trou(0,12),composants,aide,Filet(),
                     T("En cas de coupure",16,Encre,650),Trou(0,6),T("Le relais se reconnecte automatiquement. Après un changement d’adresse du tunnel, Amazon peut mettre plusieurs minutes à utiliser la nouvelle adresse.",14,Gris),
-                    Trou(0,12),Commandes(lien,Lien("Détecter le serveur",()=>Etape(1),"search"),Lien("Voir les réglages",()=>Aller(3),"settings")))));
+                    Trou(0,12),Commandes(Lien("Voir les logs",()=>Aller(14),"logs"),lien,Lien("Détecter le serveur",()=>Etape(1),"search"),Lien("Voir les réglages",()=>Aller(3),"settings")))));
         }
     }
 }

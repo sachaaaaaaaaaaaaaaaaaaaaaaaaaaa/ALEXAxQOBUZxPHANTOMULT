@@ -4,13 +4,15 @@
 
 **[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-**Studio Maison 1.6** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
+**Studio Maison 1.7** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
 
-[Première installation](BUREAU.md#première-installation) · [Passer à la 1.6](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
+[Première installation](BUREAU.md#première-installation) · [Passer à la 1.7](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
 
 **Dites « Alexa, Studio Maison »**, puis votre commande. Activez **Enchaîner les commandes** pour continuer tant qu’Alexa écoute. Dans [Conversation](BUREAU.md#conversation), vous pouvez choisir la pause ou une baisse progressive du volume à l’ouverture de la skill. Les réglages de reprise restent propres au foyer.
 
 **Pour un nouveau foyer**, autorisez le compte Amazon développeur puis choisissez [Installer la skill](BUREAU.md#4-alexa). Studio Maison recherche un brouillon compatible avant d’en créer un. Si Amazon refuse la création, le parcours manuel reste disponible.
+
+**Depuis la 1.6**, ouvrez **Mises à jour → Vérifier maintenant**. Dans la 1.7, l’onglet [Logs](BUREAU.md#logs) rapproche la demande Alexa, l’action décodée et les réponses des services. Pour lire les textes de la conversation, activez **Détails 30 min** avant de faire l’essai.
 
 **Depuis la 1.5 ou une version antérieure**, arrêtez le relais et lancez une fois le nouvel EXE. Dans **Commandes Alexa**, synchronisez la sélection avant de redémarrer le relais. Vérifiez le résultat avec **Tester les phrases**. Les prochaines versions seront proposées dans [Mises à jour](BUREAU.md#mise-à-jour).
 
@@ -22,6 +24,7 @@
 
 | Dans l’application | Ce que vous pouvez faire |
 | --- | --- |
+| [Logs](BUREAU.md#logs) | Rechercher une commande, isoler une conversation, comparer les appels API et exporter les lignes techniques filtrées. |
 | [Mises à jour](BUREAU.md#mise-à-jour) | Vérifier les versions sur GitHub, consulter les nouveautés, télécharger et installer après confirmation. |
 | [Choix de pièce et transferts](BUREAU.md#choix-de-pièce-et-transferts) | Exiger un lieu à chaque commande ou autoriser le remplacement d’une file en attente ou d’une lecture en cours. |
 | [Gestion Alexa](BUREAU.md#gestion-alexa) | Vérifier les autorisations, réparer la skill de développement ou la désactiver sans effacer le brouillon. |
@@ -145,6 +148,8 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Studio Maison 1.7 pour Windows | [Logs](BUREAU.md#logs) permet de retrouver la demande Alexa, la pièce, la réponse préparée et l’envoi effectif par le relais. Les opérations Music Assistant, Qobuz, Sendspin, Home Assistant, les interruptions, le micro local et le tunnel indiquent où la commande s’est arrêtée. Un numéro local relie les événements d’une même demande. | Simulateur français sur le foyer réel au repos. Ouverture, choix de pièce, demande du titre et fermeture. Présence de la demande, du décodage, de la destination, des réponses HTTP 200 et de la transmission du relais pour la même commande. Aucun son ni essai sur enceinte physique. |
+| Protection et contrôle du journal | Les paramètres et les réponses restent facultatifs pendant 30 minutes. Windows protège les lignes du foyer. L’application élimine les anciennes entrées, permet l’effacement et retire les textes privés des exports techniques. | Essais isolés de chiffrement Windows, expiration, changement d’horloge, séparation des foyers, journal indisponible, filtres, export et reprise de l’affichage. Tests Python, Node, PowerShell et interface Windows avec des données fictives. |
 | Studio Maison 1.6 pour Windows | La [contribution nº 1 de jninio340-byte](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/pull/1) ajoute le dialogue par pièce et améliore la lecture. Le relais distingue aussi une commande de contrôle d’une recherche dans la réponse libre, redemande le lieu après expiration et ferme le dialogue pendant une confirmation lente. | Avant correction, le profileur Amazon interprétait « salon » et « au salon » comme un arrêt. Après synchronisation du brouillon français, les deux expressions sélectionnent la pièce. 23 phrases sur 23 reconnues. Le simulateur a validé le choix du salon, la demande du titre au repos, le raccourci « nom du morceau » dans le champ libre et la fermeture de session. Aucun essai acoustique pour cette version. |
 | Mises à jour intégrées | L’application consulte GitHub, compare la version, les empreintes et le contenu du téléchargement, puis attend une confirmation. Elle conserve le profil, refuse d’arrêter le relais d’une autre copie et garde le dossier précédent. La recherche automatique peut être désactivée. | Téléchargement réel de la 1.5 comparé à la distribution locale. Pannes, annulation et refus de fichiers invalides simulés. Deux EXE fictifs vérifient la succession des trois processus et la sauvegarde. Les EXE complets ont aussi été testés en dossier isolé pour la migration 1.5 vers 1.6 et une seconde ouverture de la même version. |
 | Protection de la file et du volume | Trois options de Conversation rendent explicite le choix de pièce et le remplacement des files. Un plafond devenu trop élevé après révocation est réduit au droit du lecteur sans toucher au volume réel. La sourdine reconnaît le client Sendspin appairé. | Refus sans autorisation et en cas de changement du foyer, confirmation Windows, réappairage et limites vérifiés en simulation. 388 tests Python, 19 tests Node, cinq scripts PowerShell et interface Windows sur données fictives. |

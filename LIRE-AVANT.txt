@@ -1,6 +1,12 @@
-﻿STUDIO MAISON 1.6   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.7   /   Windows 10 ou 11 x64
 
 Mise à jour d’un foyer existant
+
+Depuis la 1.6, ouvrez Mises à jour puis Vérifier maintenant, Télécharger
+et Installer et redémarrer. Les associations et le modèle vocal sont conservés.
+Dans Logs, activez « Détails 30 min » avant de reproduire une conversation.
+Figez la liste, cliquez sur une ligne et isolez sa session. L’export technique
+exclut les textes privés. Le bouton Effacer vide les logs de ce foyer.
 
 Depuis la 1.5 ou avant, arrêtez le relais et quittez l’ancienne application.
 Lancez le nouvel EXE depuis le dossier de téléchargement. Dans Commandes

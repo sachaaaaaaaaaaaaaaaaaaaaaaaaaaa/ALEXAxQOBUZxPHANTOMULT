@@ -23,6 +23,8 @@ from lambda_function import MEDIA, NAMES, Refus
 from modele_pieces import QUESTION_MUSIQUE, exemple, resoudre, zones_actives
 from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
 from pieces_pc import commande_pieces
+from journal_pc import noter, suivi
+from journal_alexa import evenement_relais, traiter_avec_journal
 
 
 ACCUEIL = "Studio Maison est prêt. Dites, joue au salon le titre Get Lucky de Daft Punk."
@@ -51,7 +53,10 @@ def _reference(demande, champ):
 
 
 def _ouvrir_dialogue(profil, session, appareil, reglages, piece_echo):
-    if not session or sonde_en_cours():
+    if not session:
+        return repondre(_accueil(profil), ouvert=True)
+    if sonde_en_cours():
+        noter("Relais", "Contrôle du routage en cours", "Ouverture sans interruption du lecteur.")
         return repondre(_accueil(profil), ouvert=True)
     if appareil and observer_echo(profil, appareil):
         return repondre("Appareil détecté. Confirmez sa pièce sur le PC.")
@@ -68,6 +73,7 @@ def _demander_musique(profil, session, appareil, zone, categorie=None):
     if not session or not zone or zone == "*":
         raise Refus("Précisez la pièce et ce que vous voulez écouter.")
     retenir_piece(profil, session, appareil, zone, categorie)
+    noter("Dialogue", "Pièce retenue", "Une réponse attendue dans les 45 secondes.", prive=zone)
     question = {"Titre": "Quel titre ?", "Artiste": "Quel artiste ?",
                 "Album": "Quel album ?", "Playlist": "Quelle playlist ?"}.get(categorie, QUESTION_MUSIQUE)
     resultat = repondre(f"{zone}. {question}", ouvert=True, relance=False)
@@ -95,6 +101,7 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
             return _demander_musique(profil, session, appareil, *attente)
         ordre = suite_musicale(intention, profil["zones_alexa"], profil=profil, piece=attente[0])
         if ordre["action"] == "AnnulerChoix":
+            noter("Dialogue", "Choix annulé", "Aucune commande au lecteur.")
             return "D’accord."
         if ordre["zone"] is None:
             if attente == CHOIX_EXPIRE:
@@ -114,6 +121,8 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
         if not piece_echo:
             raise Refus("Réassociez cet Echo dans Conversation ou nommez la pièce.")
         ordre["zone"] = piece_echo
+        noter("Dialogue", "Pièce de l’Echo", prive=piece_echo)
+    noter("Dialogue", "Commande décodée", ordre["action"], prive=ordre.get("valeur"))
     if ordre["action"] == "AnnulerMinuterie":
         return executer_voix(None, profil, ordre)
     options = {}
@@ -127,6 +136,25 @@ def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
 
 
 def traiter(demande, *, signaler_lecture=None):
+    try:
+        profil = charger_profil()
+        if (not isinstance(demande, dict) or demande.get("skill") != profil["skill"]
+                or profil.get("alexa_desactivee")):
+            return repondre("Cette skill n’est pas autorisée.")
+        compte = demande.get("compte")
+        if not isinstance(compte, str) or not re.fullmatch("[a-f0-9]{64}", compte):
+            return repondre("Compte Alexa absent.")
+        if compte != profil.get("compte"):
+            noter("Alexa", "Accès refusé", "Compte non associé à cette installation.", "alerte", profil=profil)
+            return repondre("Ce compte Alexa n’est pas associé à ce PC.")
+    except (Refus, ErreurPC) as erreur:
+        return repondre(str(erreur))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        return repondre("Vérifiez la configuration sur le PC.")
+    return traiter_avec_journal(profil, demande, _traiter_autorise, signaler_lecture)
+
+
+def _traiter_autorise(profil, demande, signaler_lecture):
     session = None
     enchainer = False
 
@@ -138,15 +166,6 @@ def traiter(demande, *, signaler_lecture=None):
         return repondre(texte, ouvert=ouvert, relance=False)
 
     try:
-        profil = charger_profil()
-        if (not isinstance(demande, dict) or demande.get("skill") != profil["skill"]
-                or profil.get("alexa_desactivee")):
-            return repondre("Cette skill n’est pas autorisée.")
-        compte = demande.get("compte")
-        if not isinstance(compte, str) or not re.fullmatch("[a-f0-9]{64}", compte):
-            return repondre("Compte Alexa absent.")
-        if compte != profil.get("compte"):
-            return repondre("Ce compte Alexa n’est pas associé à ce PC.")
         session = _reference(demande, "session")
         appareil = _reference(demande, "appareil")
         attente = None
@@ -156,6 +175,10 @@ def traiter(demande, *, signaler_lecture=None):
             attente = prendre_piece(profil, session, appareil)
             if demande.get("debut"):
                 attente = None
+            if attente == CHOIX_EXPIRE:
+                noter("Dialogue", "Choix expiré", "Plus de 45 secondes ou horloge modifiée.", "alerte")
+            elif attente:
+                noter("Dialogue", "Choix de pièce retrouvé", "Même session et même appareil.", prive=attente[0])
         if demande.get("type") == "SessionEndedRequest":
             if session:
                 terminer(profil, session)
@@ -207,8 +230,11 @@ def traiter(demande, *, signaler_lecture=None):
             raise Refus("Associez un lecteur dans la page Pièces de Studio Maison.")
         return retour(message)
     except (Refus, ErreurPC) as erreur:
+        noter("Dialogue", "Commande refusée" if isinstance(erreur, Refus) else "Échec de la commande",
+              "Vérifiez la réponse du pilote.", "alerte" if isinstance(erreur, Refus) else "erreur")
         return retour(str(erreur))
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        noter("Dialogue", "Configuration invalide", niveau="erreur")
         return retour("Vérifiez la configuration sur le PC.", fermer=True)
 
 
@@ -275,7 +301,7 @@ def _verifier_arret():
         raise ErreurPC("Arrêt demandé avant la fin du démarrage.")
 
 
-def _demarrer(cmd, env, motif, delai, titre, rattacher):
+def _demarrer(cmd, env, motif, delai, titre, rattacher, *, journal=None):
     # Ne conserver ni l’URL du tunnel dans les journaux ni les sorties des bibliothèques.
     processus = subprocess.Popen(cmd, cwd=dossier_pc(), env=env, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE if motif else subprocess.DEVNULL, stderr=subprocess.STDOUT,
@@ -286,6 +312,9 @@ def _demarrer(cmd, env, motif, delai, titre, rattacher):
 
     def lire():
         for ligne in processus.stdout:
+            if journal is not None and ligne.startswith("STUDIO_EVT "):
+                evenement_relais(ligne, journal)
+                continue
             m = re.search(motif, ligne, re.IGNORECASE)
             if m and not valeurs:
                 valeurs.append(m[1])
@@ -415,18 +444,19 @@ def session(profil, duree, rattacher, supervision=None):
     if interprete.name.lower() == "pythonw.exe":
         interprete = interprete.with_name("python.exe")
     env = dict(environnement(), STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=str(interprete),
-               STUDIO_SCRIPT=str(Path(__file__).resolve()), STUDIO_ROUTE=route,
+               STUDIO_SCRIPT=str(Path(__file__).resolve()), STUDIO_ROUTE=route, STUDIO_JOURNAL="1",
                NODE_PATH=str(programmes / "node_modules"), PYTHONIOENCODING="utf-8")
     if fixe:
         env["STUDIO_SONDE"] = marqueur
     relais, port = _demarrer([node, str(Path(__file__).with_name("relais_pc.js").resolve())],
-                             env, r"^READY ([0-9]+)$", 12, "le relais local", rattacher)
+                             env, r"^READY ([0-9]+)$", 12, "le relais local", rattacher, journal=profil)
     pont = None
     try:
         if fixe and port != PORT_RELAIS:
             raise ErreurPC("Vérifiez la disponibilité du port du relais fixe.")
         local = "http://127.0.0.1:" + port
         verifier_route(local + chemin, marqueur)
+        noter("Relais", "Contrôle local réussi", "Les demandes non signées sont rejetées.", "ok", profil=profil)
         print("Le relais local rejette les demandes non signées.", flush=True)
         cmd = [str(tunnel), "tunnel", "--no-autoupdate", "--protocol", "http2", "--metrics", "127.0.0.1:0"]
         if fixe:
@@ -442,13 +472,15 @@ def session(profil, duree, rattacher, supervision=None):
                 time.sleep(1)
             verifier_route(base + chemin)
         _verifier_arret()
+        noter("Tunnel", "Accès HTTPS vérifié", "Tunnel nommé" if fixe else "Tunnel temporaire", "ok", profil=profil)
         print("Tunnel vérifié. Association à la console de développement…", flush=True)
         cible = {"uri": base + chemin, "sslCertificateType": "Wildcard"}
         if profil.get("temporaire") != cible:
             profil["temporaire"] = cible
             enregistrer_profil(profil)
         # Le manifeste est relu, sans écriture si le point est déjà en place.
-        changer_service(profil, cible)
+        with suivi(profil):
+            changer_service(profil, cible)
         if not profil.get("compte"):
             if supervision:
                 supervision.etat("attente du routage Amazon")

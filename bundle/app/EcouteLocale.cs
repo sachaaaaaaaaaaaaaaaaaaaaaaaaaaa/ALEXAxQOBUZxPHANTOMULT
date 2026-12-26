@@ -82,6 +82,9 @@ namespace StudioMaison
             if(micro!=null&&signatureMicro!=SignatureMicro(pieceMicro))
                 ArreterMicro("Microphone coupé. Vérifiez le relais et les réglages de la pièce.");
         }
+        private void JournalMicro(string evenement){
+            if(service.GetType()==typeof(Services))_ = service.Appel("journal_micro",new {evenement},5);
+        }
         private void ArreterMicro(string message="Microphone coupé."){
             var courant=micro;
             if(courant==null)return;
@@ -94,6 +97,7 @@ namespace StudioMaison
             catch(Exception e)when(e is InvalidOperationException||e is COMException){
                 message="Le moteur Windows ne répond plus. Fermez Studio Maison et vérifiez le périphérique.";
             }
+            JournalMicro("ferme");
             dernierReveil.Reset();
             voyantMicro.Visibility=Visibility.Collapsed;
             Title="Studio Maison";
@@ -117,9 +121,11 @@ namespace StudioMaison
                 Title="Studio Maison  ·  Micro actif";
                 micro.SetInputToDefaultAudioDevice();
                 micro.RecognizeAsync(RecognizeMode.Multiple);
+                JournalMicro("ouvert");
                 messageMicro="Micro actif pour « "+zone+" ». Prononcez « Alexa », puis marquez une courte pause.";
             }catch(Exception){
                 ArreterMicro();
+                JournalMicro("erreur");
                 messageMicro="Écoute indisponible. Vérifiez le microphone par défaut et les autorisations des applications de bureau dans Windows.";
             }
             actualiserVue();
@@ -127,7 +133,7 @@ namespace StudioMaison
         private void EcouteTerminee(object sender,RecognizeCompletedEventArgs e){
             if(Dispatcher.HasShutdownStarted)return;
             Dispatcher.BeginInvoke(new Action(()=>{
-                if(sender==micro)ArreterMicro("L’écoute a été interrompue. Vérifiez le microphone par défaut.");
+                if(sender==micro){ArreterMicro("L’écoute a été interrompue. Vérifiez le microphone par défaut.");JournalMicro("erreur");}
             }));
         }
         private void MotReconnu(object sender,SpeechRecognizedEventArgs e){

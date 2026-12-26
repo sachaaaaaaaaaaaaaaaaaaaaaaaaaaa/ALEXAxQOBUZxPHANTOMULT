@@ -11,11 +11,26 @@ from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, dossier_pc, e
 from console_pc import restaurer, verifier_routage
 from ecoute_ha import surveiller_ha
 from interruption_pc import surveiller_interruptions
+from journal_pc import noter
 from lambda_function import Refus
 from memoire_pc import surveiller_minuteries
 from pieces_pc import resume_pieces
 from sendspin_pc import demarrer, verifier_sortie
 from smart_home import configuration_ecoute, executer_script
+
+
+# Les phases intermédiaires se répètent à chaque sonde. Seuls les changements
+# d’état observables du foyer alimentent le journal.
+_PHASES = {
+    "connecté": ("Alexa", "Routage confirmé", "La skill a répondu par le relais de ce foyer.", "ok"),
+    "attente du routage Amazon": ("Alexa", "Routage en attente", "La skill n’a pas encore confirmé la connexion.", "alerte"),
+    "lecture locale": ("Relais", "Lecture locale", "La skill Alexa est désactivée.", "info"),
+    "attente du lecteur ou du serveur": ("Audio", "Lecteur ou serveur indisponible", "Le relais reste en ligne.", "alerte"),
+    "reconnexion en attente": ("Relais", "Reconnexion en attente", "Nouvelle tentative automatique.", "alerte"),
+    "lecteur autonome à associer": ("Audio", "Aucun lecteur associé", "Vérifiez les affectations dans Pièces.", "erreur"),
+    "restauration à vérifier": ("Tunnel", "Restauration à vérifier", "La destination Alexa reste à confirmer.", "erreur"),
+    "arrêté": ("Relais", "Relais arrêté", "La supervision a pris fin.", "info"),
+}
 
 
 def adresse_vm():
@@ -57,6 +72,8 @@ class Surveillance:
         self.rattacher = rattacher
         self.arret = dossier_pc() / "arreter"
         self.lecteur = None
+        self.lecteur_pret = None
+        self.derniere_phase = None
         self.vm_a_verifier = True
         self.connexions = 0
         self.acces = True
@@ -69,6 +86,9 @@ class Surveillance:
 
     def etat(self, message):
         publier_etat(message, self.connexions, self.acces)
+        if message in _PHASES and message != self.derniere_phase:
+            self.derniere_phase = message
+            noter(*_PHASES[message], profil=self.profil)
 
     def attendre(self, secondes):
         limite = time.monotonic() + secondes
@@ -90,15 +110,22 @@ class Surveillance:
             # Ne déplacer les accès qu’après vérification de la MAC et de l’instance MA.
             enregistrer_profil(dict(p, adresse=ip))
             p["adresse"] = ip
+            noter("Relais", "Serveur retrouvé", "La nouvelle adresse du serveur a été vérifiée.", profil=p)
             if self.lecteur and self.lecteur.poll() is None:
                 self.lecteur.terminate()
                 self.lecteur.wait(timeout=5)
         if time.monotonic() >= self.entretien:
+            acces_precedent = self.acces
             try:
                 assurer_acces(p)
                 self.acces = True
             except ErreurPC:
                 self.acces = False
+            if self.acces != acces_precedent:
+                if self.acces:
+                    noter("Relais", "Accès rétabli", "L’accès à Music Assistant est à jour.", "ok", profil=p)
+                else:
+                    noter("Relais", "Accès à vérifier", "Échec de l’entretien de l’accès à Music Assistant.", "alerte", profil=p)
             self.entretien = time.monotonic() + (86400 if self.acces else 3600)
             service = MusicAssistant(ip, p["jeton"])
             service.verifier_serveur(p["serveur"])
@@ -110,6 +137,10 @@ class Surveillance:
             return
         natif = p["natif"]
         if self.lecteur is None or self.lecteur.poll() is not None:
+            if self.lecteur_pret is not False:
+                titre = "Démarrage du lecteur" if self.lecteur is None else "Redémarrage du lecteur"
+                noter("Sendspin", titre, profil=p)
+                self.lecteur_pret = False
             self.lecteur = demarrer(ip, natif["sortie"], self.rattacher)
             self.attendre(3)
         verifier_sortie(natif)
@@ -118,9 +149,13 @@ class Surveillance:
                 or lecteur.get("provider") != "sendspin" or lecteur.get("player_id") != natif["lecteur"]
                 or (lecteur.get("device_info", {}).get("identifiers") or {}).get("uuid") != natif["client"]):
             raise ErreurPC("Lecteur non disponible.")
+        if not self.lecteur_pret:
+            self.lecteur_pret = True
+            noter("Sendspin", "Lecteur vérifié", "La sortie du PC est disponible dans Music Assistant.", "ok", profil=p)
 
     def connecte(self):
         self.connexions += 1
+        noter("Tunnel", "Tunnel opérationnel", "Vérification du routage Alexa en cours.", profil=self.profil)
         self.depuis = time.monotonic()
         self.prochain_controle = self.depuis + 20
         self.routage = False
@@ -129,6 +164,11 @@ class Surveillance:
         self._confirmer_amazon()
 
     def _confirmer_amazon(self):
+        if self.derniere_phase == "attente du lecteur ou du serveur":
+            noter("Audio", "Lecteur et serveur disponibles", "La vérification audio a réussi.", "ok", profil=self.profil)
+            if self.routage:
+                # Le tunnel est resté ouvert, aucune nouvelle sonde Alexa n'a été exécutée.
+                self.derniere_phase = "connecté"
         # Le simulateur peut garder l'ancienne URL en cache après une mise à jour réussie.
         # Conserver le tunnel et espacer les essais, sans modifier le mode Test du compte.
         if not self.routage and time.monotonic() >= self.sonde:
@@ -156,6 +196,7 @@ class Surveillance:
             self._confirmer_amazon()
 
     def executer(self, session):
+        noter("Relais", "Démarrage du relais", "Préparation des lecteurs du foyer.", profil=self.profil)
         if "pieces" in self.profil and not self.profil["pieces"]:
             self.etat("lecteur autonome à associer")
             raise ErreurPC("Affectez au moins un lecteur dans Pièces.")

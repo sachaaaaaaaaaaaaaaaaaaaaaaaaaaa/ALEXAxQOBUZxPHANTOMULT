@@ -15,6 +15,7 @@ import time
 
 from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, dossier_pc, node_pc
 from lambda_function import Refus
+from journal_pc import noter, suivi
 
 
 _ETAT = "ecoute-ha.json"
@@ -25,6 +26,13 @@ _MESSAGES = {
     "droits": "Abonnement refusé. Vérifiez les droits Home Assistant.",
     "actif": "Écoute des scripts Home Assistant active.",
     "refus": "Écoute active. Dernière commande refusée, vérifiez la pièce et le lecteur.",
+}
+_ETATS_JOURNAL = {
+    "inactif": ("Écoute arrêtée", "info"),
+    "attente": ("Connexion en attente", "alerte"),
+    "acces": ("Accès refusé", "erreur"),
+    "droits": ("Abonnement refusé", "erreur"),
+    "actif": ("Écoute active", "ok"),
 }
 _ERREURS = (ErreurPC, Refus, OSError, ValueError, TypeError, KeyError, AttributeError,
             subprocess.SubprocessError)
@@ -133,11 +141,21 @@ class _Ecoute:
         self.chemin = arret.parent / _ETAT
         self.vus = {}  # Conserver les identifiants même si la connexion tombe.
         self.pause = 1
+        self.dernier_etat = "inactif"
+        self.prochain_avertissement = 0
 
     def stop(self):
         return self.fin.is_set() or self.arret.exists()
 
     def publier(self, statut):
+        # Les messages « vivant » renouvellent la fiche locale, sans créer de ligne.
+        # Un refus d’ordre n’interrompt pas la connexion au serveur.
+        etat = "actif" if statut == "refus" else statut
+        if etat in _ETATS_JOURNAL and etat != self.dernier_etat:
+            self.dernier_etat = etat
+            titre, niveau = _ETATS_JOURNAL[etat]
+            detail = "Vérifiez les autorisations du compte associé." if etat == "acces" else _MESSAGES[etat]
+            noter("Home Assistant", titre, detail, niveau, profil=self.profil)
         try:
             if statut == "inactif":
                 self.chemin.unlink(missing_ok=True)
@@ -218,14 +236,30 @@ class _Ecoute:
             if type_msg == "pret" or (pret and type_msg == "vivant"):
                 self.pause, pret, limite = 1, True, time.monotonic()+40
                 self.publier(statut)
-            elif (pret and type_msg == "ordre" and _accepter(message, cfg["codes"], self.vus, decalage)):
+            elif pret and type_msg == "ordre":
+                if not _accepter(message, cfg["codes"], self.vus, decalage):
+                    if time.monotonic() >= self.prochain_avertissement:
+                        self.prochain_avertissement = time.monotonic() + 30
+                        noter("Home Assistant", "Événement ignoré",
+                              "Événement invalide, trop ancien, répété ou non autorisé.", "alerte", profil=self.profil)
+                    continue
                 if cfg != self.parametres() or self.stop():
                     return "changement"
-                try:
-                    r = self.executer(self.profil.copy(), message["code"])
-                    succes = r is not False and not (isinstance(r, dict) and r.get("ok") is False)
-                except _ERREURS:
-                    succes = False
+                profil = self.profil.copy()
+                with suivi(profil):
+                    noter("Home Assistant", "Script reçu", "Événement validé par le relais.")
+                    debut = time.monotonic()
+                    try:
+                        r = self.executer(profil, message["code"])
+                        succes = r is not False and not (isinstance(r, dict) and r.get("ok") is False)
+                    except _ERREURS:
+                        succes = False
+                    duree = round((time.monotonic() - debut) * 1000)
+                    if succes:
+                        noter("Home Assistant", "Script exécuté", niveau="ok", duree_ms=duree)
+                    else:
+                        noter("Home Assistant", "Script refusé", "Vérifiez la liaison, la pièce et le lecteur.",
+                              "erreur", duree_ms=duree)
                 statut = "actif" if succes else "refus"
                 self.publier(statut)
         return "attente"

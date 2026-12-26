@@ -49,6 +49,7 @@ SOURCES = {
     "pilote": (
         "acces_pc.py", "alexa_console.py", "alexa_pc.py", "assistant_alexa.py", "bureau.py",
         "connexion_pc.py", "console_pc.py", "controle_pc.py", "lambda_function.py",
+        "journal_pc.py", "journal_alexa.py",
         "pieces_pc.py", "tunnel_pc.py", "processus_pc.py", "sendspin_pc.py", "simulateur.py", "simulation.py",
         "zones_ha.py", "modele_pieces.py", "groupes_pc.py",
         "commandes_pc.py", "lexique_pc.py", "memoire_pc.py", "options_pc.py",
@@ -67,7 +68,7 @@ SOURCES = {
              "test-vocal.png", "options-lecture.png", "conversation.png",
              "raccourcis.png", "ecoute-locale.png", "installation-alexa.png",
              "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png",
-             "options-foyer.png", "mises-a-jour.png"),
+             "options-foyer.png", "mises-a-jour.png", "logs.png", "logs-conversation.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

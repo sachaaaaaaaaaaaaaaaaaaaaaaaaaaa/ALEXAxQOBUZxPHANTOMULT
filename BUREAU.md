@@ -1,12 +1,12 @@
-# Installer Studio Maison 1.6 sur un PC Windows
+# Installer Studio Maison 1.7 sur un PC Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.6.0)
+**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.7.0)
 
 **Écoutez Qobuz sur le PC, sur une enceinte réseau ou dans plusieurs pièces.** Studio Maison installe ses outils, accompagne la création du serveur et relie votre skill Alexa à Music Assistant. Vous validez vos comptes et choisissez où la musique doit sortir. Le navigateur peut ensuite être fermé.
 
 | Votre objectif | Où aller |
 | --- | --- |
-| Passer à la 1.6 | [Conserver le foyer existant](#mise-à-jour) |
+| Passer à la 1.7 | [Conserver le foyer existant](#mise-à-jour) |
 | Installer ou vérifier la skill de développement | [Installation Alexa](#4-alexa) et [Gestion Alexa](#gestion-alexa) |
 | Donner une commande fixe sans ouvrir Studio Maison | [Alexa Smart Home](#alexa-smart-home) ou [Routines personnelles](#routines-personnelles) |
 | Préparer un nouveau PC | [Installation en six étapes](#première-installation) |
@@ -22,6 +22,7 @@
 | Diffuser un titre dans plusieurs pièces | [Sélection et file commune](#diffusion-dans-plusieurs-pièces) |
 | Changer la sortie, le compte ou le démarrage | [Réglages disponibles](#réglages-disponibles) |
 | Vérifier que le foyer est prêt | [Vérifications finales](#vérifications-finales) |
+| Suivre une commande et comprendre une erreur | [Logs](#logs) |
 | Résoudre un blocage | [Dépannage](#dépannage) |
 
 ## Avant de commencer
@@ -42,7 +43,7 @@ Dans le dossier de téléchargement, ouvrez PowerShell et exécutez la commande 
 Get-FileHash -Algorithm SHA256 -LiteralPath .\StudioMaison.exe
 ~~~
 
-Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.6.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
+Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.7.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
 
 </details>
 
@@ -50,16 +51,18 @@ Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte
 
 ### Depuis la version 1.5 ou une version antérieure
 
-Utilisez une fois le [nouvel EXE](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.6.0/StudioMaison.exe). Ces versions ne disposent pas encore du menu **Mises à jour**.
+Utilisez une fois le [nouvel EXE](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.7.0/StudioMaison.exe). Ces versions ne disposent pas encore du menu **Mises à jour**.
 
 1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
-2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.6 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
+2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.7 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
 3. Vérifiez les lecteurs dans **Pièces**. Pour activer le choix de pièce en deux temps, synchronisez la sélection dans [Commandes Alexa](#commandes-alexa) avec le relais arrêté, même si les pièces et raccourcis sont inchangés. Contrôlez le résultat dans **Gestion Alexa → Vérifier Alexa**.
-4. Relancez le relais depuis la version 1.6, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
+4. Relancez le relais depuis la version 1.7, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
 
 5. Ouvrez [Conversation](#conversation). Choisissez si Alexa doit attendre une autre commande et si Studio Maison doit suspendre ou atténuer la musique. **Le microphone local reste coupé par défaut.**
 
 ### Depuis la version 1.6
+
+La version 1.7 ajoute le journal local. Si les pièces et les raccourcis étaient déjà synchronisés en 1.6, vous pouvez les conserver sans nouvelle compilation Amazon. Vérifiez que le relais actif utilise bien la nouvelle version pour obtenir tous les événements.
 
 1. Dans **Mises à jour**, cliquez sur **Vérifier maintenant**. Un indicateur dans le menu signale les nouvelles versions. Ouvrez **Notes de version** pour lire les changements avant de continuer.
 2. Choisissez **Télécharger**. Le lecteur reste disponible. Vous pouvez annuler le téléchargement ou le supprimer avant l’installation.
@@ -269,7 +272,7 @@ Le relais intervient seulement sur une piste Qobuz active et vérifiable, sur un
 
 L’association sert à dire « suivant » ou « mets en pause » dans la bonne pièce, même si un autre Echo a commandé le foyer juste avant.
 
-1. Synchronisez les pièces vocales et vérifiez que le relais 1.6 est en ligne.
+1. Synchronisez les pièces vocales et vérifiez que le relais 1.7 est en ligne.
 2. Dans **Conversation → Echo et pièces**, cliquez sur **Détecter un Echo**.
 3. Dans les 90 secondes, dites **« Alexa, Studio Maison »** sur l’appareil à associer. Évitez les autres Echo et le simulateur pendant cette opération. Si deux appareils répondent, relancez la détection.
 4. Lorsque l’application indique qu’un appareil a répondu, donnez-lui un nom local, choisissez sa pièce et cliquez sur **Associer cet Echo**.
@@ -307,8 +310,8 @@ Ouvrez **Scripts → Actualiser l’aperçu**. Pour chaque pièce, Studio Maison
 ![Sélection des scripts du foyer, état des éléments conformes et commandes à créer](docs/smart-home.png)
 
 1. Cochez uniquement les scripts souhaités. Pour un premier essai, choisissez une pause. Examinez les lignes **À créer**, **Conforme** et les éventuels conflits.
-2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.6 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
-3. Laissez le relais 1.6 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
+2. Cliquez sur **Synchroniser la sélection**, vérifiez les noms et confirmez. L’application enregistre les scripts dans Home Assistant et les relit. Le script émet un événement local que le relais 1.7 associe à une commande vérifiée. Le lecteur, la source Qobuz et le plafond sont contrôlés au moment de l’exécution.
+3. Laissez le relais 1.7 en marche. Attendez **Écoute des scripts active**. Dans **Voir les scripts**, exécutez la pause avec un lecteur déjà au repos pour vérifier le trajet, puis faites un essai à faible volume pendant une lecture.
 4. Si vous modifiez une pièce ou un raccourci, actualisez l’aperçu et resynchronisez. Faites cette opération séparément de la synchronisation du modèle vocal. Évitez les modifications simultanées dans un autre éditeur. Un script de même nom ou modifié en dehors de Studio Maison est préservé.
 
 ### Relier les scripts à Alexa
@@ -475,6 +478,41 @@ Les captures montrent un foyer fictif. En 1.6, le profileur Amazon a reconnu les
 
 </details>
 
+## Logs
+
+Ouvrez **Logs** dans la barre latérale ou **Diagnostic → Voir les logs**. Le journal s’actualise toutes les deux secondes pendant que la page est visible. Le relais peut continuer à enregistrer des événements quand la fenêtre est fermée. Il faut avoir associé le foyer sur ce PC.
+
+### Retrouver la cause d’une commande mal comprise
+
+1. Cliquez sur **Détails 30 min** et confirmez si vous voulez lire les mots transmis par Alexa, la pièce choisie et la réponse préparée. Cette option ne récupère pas les textes des échanges antérieurs.
+2. Sur un lecteur au repos, ouvrez Studio Maison sur Alexa. Dites « Salon », puis « Quel est le titre en cours ? ». Utilisez le nom d’une pièce synchronisée chez vous. Terminez par « stop ».
+3. Cliquez sur **Figer** pour lire le résultat. Cette action suspend l’affichage. Les nouveaux événements arrivent quand vous cliquez sur **Reprendre**.
+4. Cliquez sur une ligne puis **Isoler la session** pour retrouver la conversation et les appels associés. Pour une opération sans conversation, utilisez **Isoler l’échange**. **Tout afficher** réinitialise les filtres.
+5. Dans **Afficher**, choisissez **Conversation**, **Appels API** ou **Alertes et erreurs**. **Source** permet de choisir un composant. La recherche porte aussi sur les codes HTTP, les durées, les noms d’opérations et les éventuels textes locaux.
+
+![Exemple fictif d’une demande Alexa et de sa réponse dans la vue Conversation](docs/logs-conversation.png)
+
+La [demande transmise à une skill par Amazon](https://developer.amazon.com/en-US/docs/alexa/custom-skills/request-types-reference.html#intentrequest) contient une intention et des champs reconnus. Une phrase comme « Quel est le titre en cours ? » peut arriver comme valeur du champ musical après le choix d’une pièce. **Commande décodée** indique alors comment le pilote a interprété ce champ. La transcription complète de la phrase prononcée n’est pas toujours disponible.
+
+| Étape du journal | Ce que vous pouvez vérifier |
+| --- | --- |
+| Relais | Réception d’une demande signée, doublon ignoré, occupation, délai dépassé ou envoi de la réponse. Les requêtes non authentifiées ne sont pas enregistrées. |
+| Alexa et Dialogue | Ouverture, intention, paramètres présents, choix de pièce, action retenue, refus, question, réponse et fin de session. Le test écrit dans **Commandes Alexa** passe par le profileur et ne déclenche pas la lecture. |
+| Music Assistant et Qobuz | Opération de l’API, code HTTP lorsqu’il existe, durée, nombre de résultats et état du lecteur selon les données disponibles. La recherche Qobuz passe par Music Assistant. Un code 200 ne garantit pas la sortie sonore. |
+| Audio, Sendspin et Micro | État du lecteur autonome, demande de pause, atténuation, reprise ou abandon. Le micro du PC reste facultatif. Seuls son état et la détection locale validée peuvent être journalisés. |
+| Windows, Tunnel et Home Assistant | Actions du bureau, démarrage du relais, accès HTTPS, reconnexion, synchronisation des scripts, écoute des événements et résultat des commandes. |
+
+![Codes HTTP, durée et réponse du relais dans un foyer fictif](docs/logs.png)
+
+**Réponse préparée** indique le résultat du pilote. Vérifiez la ligne du **Relais** pour savoir s’il a transmis cette réponse ou envoyé un avis d’attente entre-temps. En cas de doute, vérifiez l’état du lecteur avant de répéter une demande. L’absence de ligne peut aussi indiquer un autre relais actif, un disque indisponible ou une demande qui n’est pas parvenue à la skill.
+
+### Confidentialité et export
+
+- Le journal technique est local et séparé pour chaque foyer associé. Le contenu de chaque ligne est protégé par le compte Windows. Le journal conserve les 1 000 derniers événements au maximum. Les entrées de plus de 24 heures sont retirées à la lecture ou à l’écriture suivante.
+- **Arrêter les détails** coupe la collecte des prochains textes privés. Les précédents restent visibles jusqu’à expiration. **Effacer** supprime toutes les lignes du foyer, même celles exclues par les filtres, et désactive la capture détaillée.
+- **Exporter** crée un fichier texte avec les lignes filtrées, les références locales d’échange, les durées et les états. Il exclut les textes privés. Enregistrez-le dans un dossier privé hors de Git. Relisez le fichier avant de le partager. L’effacement dans Studio Maison ne supprime pas les exports.
+- Aucun enregistrement sonore, corps HTTP brut, en-tête d’autorisation ou journal interne complet des autres logiciels n’est collecté. La page affiche les échanges et changements d’état observés par Studio Maison. Elle ne donne pas accès aux conversations Alexa hors de la skill. Évitez de dicter des informations sensibles.
+
 ## Dépannage
 
 | Symptôme | Vérification |
@@ -487,7 +525,7 @@ Les captures montrent un foyer fictif. En 1.6, le profileur Amazon a reconnu les
 | Le micro ne réagit pas | Vérifiez le moteur vocal, le micro par défaut et les autorisations Windows. Laissez l’application ouverte et non réduite. Testez dans le calme. |
 | Amazon refuse la création ou le compte est ambigu | Utilisez **Gestion Alexa → Vérifier Alexa**. Vérifiez le compte développeur, sa seule organisation et l’absence d’un autre brouillon Studio Maison. Si besoin, ouvrez **Configuration manuelle**. |
 | Un script HA est en conflit | Vérifiez les noms déjà utilisés dans Home Assistant et l’état du script. N’écrasez pas une modification externe. |
-| Le script est créé mais ne commande rien | Vérifiez que le relais 1.6 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
+| Le script est créé mais ne commande rien | Vérifiez que le relais 1.7 écoute les événements, que l’accès administrateur reste valide et que les horloges du PC et de la VM sont proches. Testez le script dans Home Assistant avant l’exposition à Alexa. |
 | La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
 | Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
 | **Tester les phrases** reste grisé | Vérifiez l’association du serveur. Arrêtez le relais et synchronisez la sélection depuis la version 1.3 avant de relancer le relais. |

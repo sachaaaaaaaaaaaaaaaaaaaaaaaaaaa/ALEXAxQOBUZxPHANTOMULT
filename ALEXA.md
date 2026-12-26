@@ -4,7 +4,7 @@
 
 ## Installer ou réparer la skill
 
-Studio Maison 1.6 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
+Studio Maison 1.7 utilise une **skill personnelle en développement**, avec le compte développeur Amazon du foyer. Le téléchargement de l’EXE ne publie rien sur le Store.
 
 1. Dans **Installation → Alexa**, cliquez sur **Connexion Amazon**. Validez dans le navigateur et dans la fenêtre Amazon, sans lier AWS. Arrêtez le relais s’il est actif.
 2. Cliquez sur **Installer la skill** et confirmez. L’application recherche le brouillon Studio Maison du compte avant de demander sa [création chez Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-operations.html). Elle compile les commandes françaises. Si l’[activation de développement](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-enablement.html) nécessite un point d’entrée, elle se poursuit au premier démarrage du relais.
@@ -15,11 +15,13 @@ Pour une installation reconnue, utilisez **Réparer la skill** avec le relais ar
 
 ## Commandes Alexa de Studio Maison
 
-Dans Studio Maison 1.6 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
+Dans Studio Maison 1.7 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Si vous voulez des [raccourcis](BUREAU.md#raccourcis), préparez-les maintenant. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés et les phrases de leurs raccourcis sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
 
 **Après une mise à jour depuis la version 1.5 ou une version antérieure**, synchronisez une fois la sélection pour pouvoir dire le nom de la pièce seul. Un ancien modèle peut interpréter ce nom comme un ordre d’arrêt. Recommencez après tout changement de nom, de sélection ou de raccourci. Le [générateur Windows](pilote/modele_pieces.py) et son [lexique français](pilote/lexique_pc.py) distinguent notamment l’arrêt de la musique, la sourdine et la reprise. Le fichier `fr-FR.json` seul ne contient pas les nouvelles commandes. Ne le recopiez pas par-dessus le modèle synchronisé.
 
 ### Tester sans musique, puis confirmer le son
+
+Dans [Logs](BUREAU.md#logs), comparez la demande comprise par Alexa, la commande retenue par le pilote et le résultat des appels. Pour lire les textes, activez **Détails 30 min** avant l’essai. L’export technique exclut ces textes.
 
 1. Si Amazon attend le point d’entrée pour activer les tests, démarrez d’abord le relais. Après confirmation de la compilation, utilisez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). L’EXE compare le modèle du foyer au brouillon Amazon, vérifie le décodage local et soumet un échantillon de phrases écrites au [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html). Le micro et les enceintes ne sont pas sollicités.
 2. Si le test signale une différence, cliquez sur **Voir les écarts**. Une confusion peut changer l’action, la pièce ou la valeur demandée. Un refus indique que la demande n’a pas produit de commande exploitable. Si une série est interrompue, les phrases restantes sont à tester. Un résultat favorable ne couvre pas toutes les formulations possibles.

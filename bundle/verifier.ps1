@@ -160,7 +160,24 @@ assert not assistant_alexa.profil_present()
 cas = alexa_console.corpus()
 assert len(cas) == 182 and {n for _,n,_,_ in cas} == set(lambda_function.NAMES)
 assert simulation.Simulation().run("joue au salon le titre essai")["ok"]
-print("Python", sys.version.split()[0], "-", len(cas), "phrases, simulation et chemins locaux OK.")
+import journal_pc, journal_alexa, tempfile
+with tempfile.TemporaryDirectory(dir=os.environ["TEMP"]) as dossier:
+    os.environ["LOCALAPPDATA"] = dossier
+    profil = dict(serveur="serveur-test", skill="skill-test", qobuz="qobuz-test", compte="a"*64)
+    connexion_pc.enregistrer_profil(profil)
+    commande = dict(action="journal")
+    initial = bureau.executer(commande)
+    assert initial["total"] == 0 and initial["secondes"] == 0
+    commande["cle"] = initial["cle"]
+    assert bureau.executer(dict(commande, operation="activer"))["secondes"] > 0
+    journal_alexa.evenement_relais("STUDIO_EVT abcdef012345 RECU 1", profil)
+    with journal_pc.suivi(profil, tour="abcdef012345"):
+        journal_pc.noter("Dialogue", "Essai", prive="Question fictive")
+    traces = bureau.executer(commande)["evenements"]
+    assert len(traces) == 2 and traces[0]["tour"] == traces[1]["tour"]
+    assert traces[1]["prive"] == "Question fictive"
+    assert bureau.executer(dict(commande, operation="effacer"))["total"] == 0
+print("Python", sys.version.split()[0], "-", len(cas), "phrases, simulation, journal DPAPI et chemins locaux OK.")
 '@
     Invoke-StudioVerification 'Modules Python' $python '-B -X utf8 -' $verificationPython
     $etat = Invoke-StudioVerification 'Bureau' $python '-B -X utf8 pilote\bureau.py' '{"action":"etat"}' | ConvertFrom-Json

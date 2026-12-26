@@ -1,5 +1,6 @@
 """Commandes Qobuz communes et destination Sendspin historique du PC."""
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
 import hashlib
 import re
@@ -201,7 +202,7 @@ def _diffuser(appel, action, cibles, echecs, uri):
         # MusicAssistant ouvre une connexion par requête et partage une échéance
         # absolue entre elles. Le démarrage rapproché n’est pas synchronisé.
         with ThreadPoolExecutor() as pool:
-            ordres = {c.zone: pool.submit(envoyer, c) for c in cibles if c.zone not in echecs}
+            ordres = {c.zone: pool.submit(copy_context().run, envoyer, c) for c in cibles if c.zone not in echecs}
             for zone, ordre in ordres.items():
                 try:
                     ordre.result()

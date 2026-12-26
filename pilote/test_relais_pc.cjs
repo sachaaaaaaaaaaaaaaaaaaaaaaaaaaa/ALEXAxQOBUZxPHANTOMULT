@@ -136,8 +136,82 @@ test("Une réponse perdue ne provoque aucune répétition d’une commande poten
 const confirmation = {version:"1.0",response:{shouldEndSession:true,
   outputSpeech:{type:"PlainText",text:"Lecture Qobuz demandée."}}};
 
-function simulerPilote(t) {
-  t.mock.timers.enable({apis:["setTimeout"]});
+function collecteur() {
+  const lignes = [];
+  return {
+    noter:ligne => lignes.push(ligne),
+    lire:() => lignes.map(ligne => {
+      assert.match(ligne,/^STUDIO_EVT [a-f0-9]{12} [A-Z]+ \d{1,6}\n$/);
+      return ligne.trim().split(" ");
+    }),
+    codes:() => lignes.map(ligne => ligne.split(" ")[2])
+  };
+}
+
+test("Une trace locale par tour signé, commune aux doublons et sans contenu vocal", async () => {
+  const j = collecteur(), commandes = [];
+  const envoyer = fileCommandes(async demande => {commandes.push(demande);return confirmation;},j.noter);
+  const e = exemple();
+  e.request.trace = "123456abcdef";
+  e.request.intent.slots.recherche.value = "privé\nSTUDIO_EVT 123456abcdef FAUX 0";
+  const commande = reduire(e,skill);
+  const reponse = await envoyer(commande);
+  assert.deepEqual(reponse,{statut:200,reponse:confirmation});
+  assert.equal(commande.demande.trace,undefined);
+  assert.equal(commandes.length,1);
+  assert.match(commandes[0].trace,/^[a-f0-9]{12}$/);
+  assert.notEqual(commandes[0].trace,e.request.trace);
+  assert.deepEqual(await envoyer(commande),reponse);
+  assert.equal((await envoyer({...commande,demande:{}})).statut,400);
+  assert.equal((await envoyer({...commande,date:Date.now()-190000})).statut,400);
+  await envoyer({...commande,id:"suivante"});
+  const traces=j.lire().map(ligne => ligne[1]);
+  assert.deepEqual(j.codes(),["RECU","REPONSE","DOUBLON","CONFLIT","EXPIRE","RECU","REPONSE"]);
+  assert.deepEqual(traces.slice(0,3),Array(3).fill(commandes[0].trace));
+  assert.equal(traces.at(-1),commandes[1].trace);
+  assert.notEqual(commandes[0].trace,commandes[1].trace);
+});
+
+test("Seules les raisons de fin connues passent au pilote, sans objet d’erreur", async () => {
+  for (const raison of ["USER_INITIATED","ERROR","EXCEEDED_MAX_REPROMPTS","AUTRE",null,["ERROR"]]) {
+    const e=exemple(), j=collecteur();
+    e.request.reason=raison;
+    e.request.error={message:"secret"};
+    e.request.type="SessionEndedRequest";
+    let demande;
+    await fileCommandes(async valeur=>{demande=valeur;return confirmation;},j.noter)(reduire(e,skill));
+    assert.equal(demande.raison,typeof raison==="string"&&raison!=="AUTRE"?raison:undefined);
+    assert.ok(!JSON.stringify(demande).includes("secret"));
+    e.request.type="LaunchRequest";
+    await fileCommandes(async valeur=>{demande=valeur;return confirmation;},j.noter)(reduire(e,skill));
+    assert.equal(demande.raison,undefined);
+  }
+});
+
+test("Un collecteur indisponible ne modifie ni la réponse ni la déduplication", async () => {
+  let appels=0;
+  const envoyer=fileCommandes(async () => {appels++;return confirmation;},()=>{throw new Error("pipe fermé");});
+  const commande=reduire(exemple(),skill);
+  assert.deepEqual(await envoyer(commande),{statut:200,reponse:confirmation});
+  assert.deepEqual(await envoyer(commande),{statut:200,reponse:confirmation});
+  assert.equal(appels,1);
+  let demande;
+  await fileCommandes(async valeur=>{demande=valeur;return confirmation;})(commande);
+  assert.deepEqual(demande,commande.demande);
+});
+
+test("Les incidents et la saturation ne renvoient jamais le détail privé", async () => {
+  const j=collecteur(), commande=reduire(exemple(),skill);
+  const envoyer=fileCommandes(async ()=>{throw new Error("jeton-fictif");},j.noter);
+  await envoyer(commande);
+  assert.deepEqual(j.codes(),["RECU","ECHEC","SECOURS"]);
+  for(let i=1;i<512;i++)await envoyer({...commande,id:String(i)});
+  assert.equal((await envoyer({...commande,id:"pleine"})).statut,503);
+  assert.equal(j.lire().at(-1)[2],"SATURE");
+});
+
+function simulerPilote(t, journal) {
+  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.now()});
   const enfants = [];
   function lancer(programme, args, options, fin) {
     const enfant = {stderr:new EventEmitter(), stdin:new EventEmitter(), killed:false};
@@ -152,9 +226,30 @@ function simulerPilote(t) {
     enfants.push(enfant);
     return enfant;
   }
-  const envoyer = fileCommandes((demande, repondre) => executer(demande, repondre, lancer));
+  const envoyer = fileCommandes((demande, repondre) => executer(demande, repondre, lancer),journal);
   return {envoyer, enfants, commande:reduire(exemple(),skill)};
 }
+
+test("Le journal distingue les deux délais et la réponse réellement remise au relais", async t => {
+  const j=collecteur();
+  const {envoyer,enfants,commande}=simulerPilote(t,j.noter);
+  const premier=envoyer(commande);
+  await Promise.resolve();
+  t.mock.timers.tick(6700);
+  await premier;
+  assert.deepEqual(j.codes(),["RECU","DELAI","SECOURS"]);
+  const suite=envoyer({...commande,id:"long"});
+  await Promise.resolve();
+  enfants[1].stderr.emit("data","STUDIO_LECTURE_1\n");
+  t.mock.timers.tick(4700);
+  await suite;
+  assert.equal((await envoyer({...commande,id:"trop-tot"})).statut,503);
+  t.mock.timers.tick(14300);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(j.codes().slice(3),["RECU","ATTENTE","OCCUPE","DELAI"]);
+  assert.equal(j.lire().at(-1)[1],j.lire()[3][1]);
+  assert.deepEqual(j.lire().map(ligne=>Number(ligne[3])),[0,6700,6700,0,4700,0,19000]);
+});
 
 test("Une lecture rapide garde la réponse finale même si le pilote a signalé l’envoi", async t => {
   const {envoyer, enfants, commande} = simulerPilote(t);
@@ -171,7 +266,8 @@ test("Une lecture rapide garde la réponse finale même si le pilote a signalé 
 });
 
 test("À 4700 ms l’avis ferme le dialogue mais conserve la réponse et le verrou jusqu’à la fin", async t => {
-  const {envoyer, enfants, commande} = simulerPilote(t);
+  const j=collecteur();
+  const {envoyer, enfants, commande} = simulerPilote(t,j.noter);
   const autre = {...commande,id:"autre"};
   const resultat = envoyer(commande);
   const doublon = envoyer(commande);
@@ -195,6 +291,7 @@ test("À 4700 ms l’avis ferme le dialogue mais conserve la réponse et le verr
   assert.equal(enfants.length,1);
   enfant.finir();
   await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(j.codes(),["RECU","DOUBLON","ATTENTE","OCCUPE","DOUBLON","CONFLIT"]);
   assert.deepEqual(await envoyer(commande),avis);
   const suite = envoyer(autre);
   await Promise.resolve();
@@ -302,15 +399,19 @@ test("Le serveur réel rejette les requêtes non vérifiées et ne dessert aucun
   assert.equal(reseau.mock.callCount(),0);
 });
 
-test("Le démarrage du programme annonce uniquement le port local", {timeout:5000}, async t => {
+test("Le démarrage et les refus sans signature n’émettent que le port local", {timeout:5000}, async t => {
   const enfant = spawn(process.execPath,[require.resolve("./relais_pc.js")],{
-    env:{...process.env,...environnement},stdio:["ignore","pipe","pipe"],windowsHide:true
+    env:{...process.env,...environnement,STUDIO_JOURNAL:"1"},stdio:["ignore","pipe","pipe"],windowsHide:true
   });
   t.after(() => enfant.kill());
   const [sortie] = await once(enfant.stdout,"data");
   assert.match(sortie.toString(),/^READY [1-9]\d{0,4}\r?\n$/);
   const port = Number(sortie.toString().split(" ")[1]);
+  const autres=[];
+  enfant.stdout.on("data",bloc=>autres.push(bloc));
   assert.deepEqual(await requete(port),[400,""]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(autres,[]);
 });
 
 test("Une sonde fixe identifie ce relais uniquement sur le chemin associé et reste refusée", async t => {

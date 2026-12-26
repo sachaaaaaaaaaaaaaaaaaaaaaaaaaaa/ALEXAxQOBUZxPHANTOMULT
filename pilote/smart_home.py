@@ -5,6 +5,7 @@ import re
 import secrets
 import time
 
+import journal_pc
 from commandes_pc import option, priorite_utilisateur
 from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, charger_profil, dossier_pc
 from ecoute_ha import etat_ecoute
@@ -46,29 +47,50 @@ def _client(profil, port, jeton):
                 raise ErreurPC("Le serveur du foyer a changé.")
             derniere = time.monotonic()
         connexion = HTTPConnection(adresse, port, timeout=9)
+        # Seule la nature de l'opération est publique. Le chemin contient la clé du script.
+        objet = ("Configuration du serveur" if chemin == "/api/config" else
+                 "Inventaire des entités" if chemin == "/api/states" else
+                 "État du script" if unique else "Configuration du script")
+        debut = time.perf_counter()
+        statut = None
+        niveau, detail = "erreur", "Connexion interrompue."
         try:
             entetes = {"Authorization": "Bearer " + jeton, "Content-Type": "application/json"}
             flux = json.dumps(corps).encode() if corps is not None else None
             connexion.request(methode, chemin, flux, entetes)
             r = connexion.getresponse()
+            statut = r.status if type(r.status) is int and 100 <= r.status <= 599 else None
             if r.status in (401, 403):
+                detail = "Accès refusé."
                 raise ErreurPC(_ACCES)
             if r.status == 404 and methode == "GET" and (unique or config):
+                niveau, detail = "info", "Script absent."
                 return None
             if r.status != 200:
+                detail = "Demande non confirmée."
                 raise ErreurPC(f"Home Assistant n’a pas confirmé la demande (HTTP {r.status}). Actualisez l’aperçu.")
             taille = _MAXIMUM if chemin == "/api/states" else 1024 * 1024
             reponse = r.read(taille + 1)
             if len(reponse) > taille:
+                detail = "Réponse trop volumineuse."
                 raise ErreurPC("La réponse de Home Assistant est trop volumineuse.")
+            detail = "Réponse illisible."
             data = json.loads(reponse)
             if not isinstance(data, list if chemin == "/api/states" else dict):
                 raise ErreurPC("Réponse inattendue de Home Assistant.")
+            if methode != "GET" and data.get("result") != "ok":
+                detail = "Changement non confirmé."
+            else:
+                niveau, detail = "ok", "Réponse reçue."
             return data
-        except (HTTPException, OSError, UnicodeError, ValueError):
+        except (HTTPException, OSError, UnicodeError, ValueError) as erreur:
+            if isinstance(erreur, TimeoutError):
+                detail = "Délai dépassé."
             raise ErreurPC(_ERREUR) from None
         finally:
             connexion.close()
+            journal_pc.noter("Home Assistant", f"{methode} · {objet}", detail, niveau=niveau,
+                             code=statut, duree_ms=round((time.perf_counter() - debut) * 1000))
     return api
 
 

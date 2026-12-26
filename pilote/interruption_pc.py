@@ -14,6 +14,7 @@ import time
 
 from connexion_pc import ErreurPC, MusicAssistant, _dpapi, dossier_pc
 from dialogue_pc import contexte_dialogue
+from journal_pc import noter, suivi as suivi_journal
 from lambda_function import Refus
 from memoire_pc import (_empreinte, _foyer, _identite, _lire as lire_memoire,
                         _verifier_profil, _verrou)
@@ -157,8 +158,14 @@ def ouvrir(profil, session, zones, reglages, local=False):
                 return False
             sessions[session] = dict(zones=selection, local=local, delai=delai,
                                      fin=maintenant + (duree if local else _SILENCE), fermee=False)
+        effet = "Pause" if mode == "pause" else "Atténuation"
+        retour = f"reprise après {delai} s" if reprise else "sans reprise automatique"
+        noter("Micro" if local else "Audio", "Interruption programmée",
+              f"{effet} · {len(selection)} pièce(s) · {retour}.", profil=profil)
         return True
     except _ERREURS:
+        noter("Micro" if local else "Audio", "Interruption indisponible",
+              "Vérifiez les pièces et la supervision.", "alerte", profil=profil)
         return False
 
 
@@ -248,12 +255,12 @@ def _niveau_suivant(niveau, cible):
 
 
 def _transition(profil, zone, suivi, observation, rendre, maintenant):
-    """Retourner vrai tant que cette prise en charge doit continuer."""
+    """Retourner le maintien du suivi et au plus un événement à écrire hors verrou."""
     service, lecteur, signature, niveau, etape, position = observation
     pause = suivi["mode"] == "pause"
     if "signature" not in suivi:
         if rendre or maintenant - suivi["debut"] > 2 or etape != "playing" or niveau == 0:
-            return False
+            return False, ("Interruption ignorée", "Lecture inactive, volume nul ou délai dépassé.", "info")
         # Une minuterie expirant pendant la pause ne doit pas être contournée
         # par une reprise différée.
         alarme = lire_memoire(profil)["arrets"].get(zone)
@@ -264,29 +271,37 @@ def _transition(profil, zone, suivi, observation, rendre, maintenant):
         if pause:
             _ecrire(service, lecteur, "pause")
             suivi["confirmation"] = maintenant + 1
-            return True
+            return True, ("Pause envoyée", "En attente de confirmation du lecteur.", "info")
     if pause and etape == "playing" and maintenant < suivi.get("confirmation", 0):
-        return True
+        return True, None
     if not pause and niveau == suivi.get("precedent") and maintenant < suivi.get("confirmation", 0):
-        return True
+        return True, None
     if etape != ("paused" if pause else "playing") or niveau != suivi["attendu"]:
-        return False
-    suivi.pop("confirmation", None)
+        return False, ("Reprise annulée", "Le volume ou l’état du lecteur ne correspond plus.", "alerte")
+    confirmation = suivi.pop("confirmation", None)
     if rendre and (not suivi["reprise"] or time.time() >= suivi.get("arret", math.inf)):
-        return False
+        motif = "Reprise automatique désactivée." if not suivi["reprise"] else "Minuterie arrivée à échéance."
+        return False, ("Reprise ignorée", motif, "info")
     if pause:
         if type(position) in (float, int) and math.isfinite(position):
             if abs(position - suivi.setdefault("position", position)) > 1:
-                return False
+                return False, ("Reprise annulée", "La position a changé pendant la pause.", "alerte")
         if rendre:
             _ecrire(service, lecteur, "play")
-        return not rendre
+            return False, ("Reprise envoyée", "Même piste et volume vérifiés avant l’ordre.", "ok")
+        return True, ("Pause confirmée", "Le lecteur est en pause.", "ok") if confirmation else None
     cible = suivi["original"] if rendre else suivi["cible"]
     if niveau != cible:
         suivant = _niveau_suivant(niveau, cible)
         _ecrire(service, lecteur, suivant)
         suivi.update(attendu=suivant, precedent=niveau, confirmation=maintenant + 1)
-    return not rendre or suivi["attendu"] != cible
+        if rendre and suivant == cible:
+            return False, ("Retour au volume initial envoyé", f"Volume demandé · {cible} %.", "ok")
+        if not rendre and niveau == suivi["original"]:
+            return True, ("Atténuation démarrée", f"Volume cible · {cible} %.", "info")
+    elif not rendre and confirmation:
+        return True, ("Atténuation confirmée", f"Volume observé · {niveau} %.", "ok")
+    return not rendre or suivi["attendu"] != cible, None
 
 
 def _traiter(profil, dossier, zone, suivi, interrompu):
@@ -303,14 +318,22 @@ def _traiter(profil, dossier, zone, suivi, interrompu):
         sessions = _zone_session(etat, zone)
         limite = max((s["fin"] + s["delai"] for s in sessions), default=0)
         garder = False
+        evenement = ("Interruption abandonnée", "Lecture inactive ou état du lecteur non vérifié." if not observation
+                     else "Interaction terminée ou délai dépassé.", "alerte")
         if (observation and maintenant <= limite + 2 and not _signal(dossier, courant).is_file()
                 and ("signature" in courant or any(maintenant < s["fin"] for s in sessions))):
             try:
-                garder = _transition(profil, zone, courant, observation, maintenant >= limite, maintenant)
+                garder, evenement = _transition(profil, zone, courant, observation, maintenant >= limite, maintenant)
             except _ERREURS:
-                pass
+                evenement = ("Interruption abandonnée", "Impossible de confirmer la commande du lecteur.", "erreur")
         if not garder:
             del etat["pieces"][zone]
+    if evenement:
+        # Un effet commun à plusieurs interactions ne doit pas être attribué à un seul Echo.
+        sessions_alexa = [cle for cle, s in etat["sessions"].items() if not s["local"] and zone in s["zones"]]
+        session = sessions_alexa[0] if len(sessions_alexa) == 1 else None
+        with suivi_journal(profil, session=session):
+            noter("Audio", *evenement, prive=zone)
 
 
 def annuler(profil, zones, action):
@@ -326,6 +349,8 @@ def annuler(profil, zones, action):
     try:
         with _modifier(profil, dossier) as etat:
             sorties = {z: etat["pieces"].pop(z) for z in zones if z in etat["pieces"]}
+        if sorties:
+            noter("Audio", "Reprise annulée", "Une commande explicite est prioritaire.", profil=profil)
         # Avant le remplacement d'une file, ne pas laisser le niveau temporaire
         # sur le nouveau morceau. Une commande de volume, elle, est prioritaire.
         for zone, suivi in sorties.items():
@@ -336,11 +361,15 @@ def annuler(profil, zones, action):
                 service, lecteur, _, niveau, etape, _ = _observer(profil, zone, suivi)
                 if etape == "playing" and niveau == suivi["attendu"] and suivi["reprise"]:
                     _ecrire(service, lecteur, suivi["original"])
+                    noter("Audio", "Retour au volume initial envoyé", "Avant la commande explicite.", profil=profil)
             except _ERREURS:
-                continue
+                noter("Audio", "Volume initial non rétabli", "La lecture n’a pas pu être vérifiée.", "alerte", profil=profil)
         return bool(sorties)
     except _ERREURS:
-        return _revoquer(profil, dossier, zones)
+        revoque = _revoquer(profil, dossier, zones)
+        if revoque:
+            noter("Audio", "Reprise annulée", "Commande prioritaire signalée au superviseur.", profil=profil)
+        return revoque
 
 
 def _pas(profil, dossier, interrompu=lambda: False, veille=None):

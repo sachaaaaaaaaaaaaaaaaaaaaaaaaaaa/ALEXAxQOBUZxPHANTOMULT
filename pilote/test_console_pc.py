@@ -47,6 +47,36 @@ class TestConsolePC(unittest.TestCase):
         self.enregistrer = self.enterContext(patch.object(console, "enregistrer_profil"))
         self.profil = {"skill": SKILL, "origine": ORIGINE, "temporaire": TUNNEL}
 
+    def test_journal_ask_operations_bornees_sans_arguments_ni_sorties(self):
+        cli = self.racine / "ask.js"
+        cli.touch()
+        self.execution.side_effect = [
+            subprocess.CompletedProcess([], 0, stdout=b'{"statusCode":200,"body":"contenu-confidentiel"}'),
+            subprocess.CalledProcessError(1, ["exemple"], stderr=b"HTTP 403 jeton-confidentiel"),
+            subprocess.TimeoutExpired("commande-confidentielle", 40),
+            subprocess.CompletedProcess([], 0, stdout=b"reponse-confidentielle"),
+            subprocess.CompletedProcess([], 0, stdout=b'{"statusCode":"code-confidentiel"}'),
+        ]
+        with patch.object(console, "node_pc", return_value="node-fictif"), \
+                patch.object(console, "script_ask", return_value=cli), patch("journal_pc.noter") as journal:
+            console.ask(SKILL, "get-skill-manifest", "--argument-confidentiel", TUNNEL["uri"])
+            for _ in range(3):
+                with self.assertRaises(console.ErreurPC):
+                    console.ask(SKILL, "profile-nlu", "--utterance", "parole-confidentielle")
+            console.ask(SKILL, "commande-confidentielle")
+        evenements = journal.call_args_list
+        self.assertEqual(len(evenements), 5)
+        self.assertEqual([e.kwargs["code"] for e in evenements], [200, 403, None, None, None])
+        self.assertEqual([e.kwargs["niveau"] for e in evenements], ["ok", "erreur", "erreur", "erreur", "ok"])
+        self.assertIn("get-skill-manifest", str(evenements[0]))
+        self.assertIn("Délai", str(evenements[2]))
+        self.assertIn("illisible", str(evenements[3]))
+        for evenement in evenements:
+            self.assertEqual(evenement.args[0], "Alexa")
+            self.assertGreaterEqual(evenement.kwargs["duree_ms"], 0)
+        for secret in ("confidentiel", SKILL, TUNNEL["uri"], str(self.racine), "node-fictif"):
+            self.assertNotIn(secret, str(evenements))
+
     def test_commande_limitee_au_profil_de_developpement(self):
         cli = self.racine.parent / "outils" / "node_modules" / "ask-cli" / "dist" / "bin" / "ask.js"
         cli.parent.mkdir(parents=True)
@@ -64,6 +94,21 @@ class TestConsolePC(unittest.TestCase):
             with self.assertRaises(console.ErreurPC) as erreur:
                 console.ask(SKILL, "get-skill-manifest")
             self.assertNotIn("confidentiel", str(erreur.exception))
+
+    def test_journal_distingue_etat_amazon_et_succes_du_processus(self):
+        cli = self.racine / "ask.js"
+        cli.touch()
+        with patch.object(console, "node_pc", return_value="node-fictif"), \
+                patch.object(console, "script_ask", return_value=cli), patch("journal_pc.noter") as journal:
+            for statut, niveau in (("IN_PROGRESS", "info"), ("FAILED", "erreur"), ("SUCCEEDED", "ok")):
+                etat = {"status": statut, "errors": ["confidentiel"]}
+                modele = {"interactionModel": {"fr-FR": {"lastUpdateRequest": etat}}}
+                for commande, corps in (("get-skill-status", {"statusCode": 200, "body": modele}),
+                                        ("get-skill-simulation", etat)):
+                    self.execution.side_effect = [subprocess.CompletedProcess([], 0, stdout=json.dumps(corps).encode())]
+                    self.assertEqual(console.ask(SKILL, commande), corps)
+                    self.assertEqual(journal.call_args.kwargs["niveau"], niveau)
+                    self.assertNotIn("confidentiel", str(journal.call_args))
 
     def test_liaison_depuis_simulation_du_bon_compte(self):
         profil = {"skill": SKILL}

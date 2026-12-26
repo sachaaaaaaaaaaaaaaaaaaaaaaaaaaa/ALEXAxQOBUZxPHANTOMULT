@@ -129,6 +129,29 @@ class TestCampagne(unittest.TestCase):
                 self.assertEqual(resultat["classe"], classe)
                 self.assertEqual(resultat["attendu"], "Choix de la pièce · Chambre 2")
 
+    def test_journal_comparaison_sans_texte_libre_distant(self):
+        self.preparer()
+        with patch("journal_pc.noter") as journal:
+            for i, action, zone, valeur, niveau in (
+                    (0, "Muet", "Salon", "", "ok"), (1, "Pause", "Cuisine", "", "alerte"),
+                    (12, "Titre", "Salon", "contenu-prive", "alerte")):
+                journal.reset_mock()
+                reponse = self._tester(i, selectedIntent=self.intention(action, zone, valeur))
+                journal.assert_called_once()
+                evenement = journal.call_args
+                self.assertEqual(evenement.args[0], "Alexa")
+                self.assertEqual(evenement.kwargs["niveau"], niveau)
+                self.assertIs(evenement.kwargs["profil"], self.profil)
+                self.assertNotIn("contenu-prive", evenement.kwargs["prive"])
+                for cle in ("phrase", "attendu", "observe"):
+                    self.assertIn(reponse[cle], evenement.kwargs["prive"])
+                for mot in ("Salon", "Cuisine", "get lucky", "contenu-prive"):
+                    self.assertNotIn(mot, str(evenement.args))
+            self.ask.side_effect = ErreurPC("contenu-prive")
+            self.assertFalse(self._tester(1)["ok"])
+            self.assertEqual(journal.call_args.kwargs["niveau"], "erreur")
+            self.assertNotIn("contenu-prive", str(journal.call_args))
+
     def test_confusions_action_piece_parametre_et_refus(self):
         self.preparer()
         for index, action, zone, valeur in ((0, "Monter", "Salon", ""), (1, "Reprendre", "Salon", ""),

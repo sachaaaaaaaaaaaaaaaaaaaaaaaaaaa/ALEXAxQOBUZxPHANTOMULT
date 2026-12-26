@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
@@ -27,6 +28,122 @@ class TestTransportPC(unittest.TestCase):
         self.reponse = self.connexion.getresponse.return_value
         self.reponse.status = 200
         self.reponse.read.return_value = b""
+
+    def journal(self, actif=True):
+        journal = Mock()
+        journal.en_cours.return_value = actif
+        self.enterContext(patch.dict(sys.modules, {"journal_pc": journal}))
+        return journal.noter
+
+    def test_journal_identite_recherche_et_lecture_sans_identifiants(self):
+        noter = self.journal()
+        api = pc.MusicAssistant(IP, JETON)
+        self.reponse.read.side_effect = [
+            b'{"server_id":"instance-privee"}',
+            b'{"tracks":[{"name":"titre-prive"},{"uri":"qobuz--prive://track/123"}]}',
+            b'{"volume_level":4,"playback_state":"paused","player_id":"sortie-privee"}',
+            b"",
+        ]
+        api.verifier_serveur("instance-privee")
+        api("music/search", search_query="Les nuages", providers=["qobuz--prive"], media_types=["track"])
+        api("players/get", player_id="sortie-privee")
+        api("player_queues/play_media", media="qobuz--prive://track/123", queue_id="file-privee", option="replace")
+        traces = noter.call_args_list
+        self.assertEqual(len(traces), 8)
+        for i in range(0, 8, 2):
+            demande, reponse = traces[i:i+2]
+            self.assertIn("Requête", demande.args[1])
+            self.assertIn("Réponse", reponse.args[1])
+            self.assertEqual(reponse.kwargs["code"], 200)
+            self.assertGreaterEqual(reponse.kwargs["duree_ms"], 0)
+            self.assertEqual(reponse.kwargs["niveau"], "ok")
+        self.assertEqual(traces[2].args[0], "Qobuz")
+        self.assertEqual(traces[2].kwargs["prive"], "Les nuages")
+        self.assertEqual(str(traces).count("Les nuages"), 1)
+        self.assertIn("2 titres", traces[3].args[2])
+        self.assertIn("4 %", traces[5].args[2])
+        self.assertIn("pause", traces[5].args[2])
+        self.assertIn("player_queues/play_media", traces[6].args[1])
+        for texte in (JETON, IP, "-priv", "Authorization", "Bearer", "message_id", "track/123"):
+            self.assertNotIn(texte, str(traces))
+
+    def test_journal_erreur_http_reponse_invalide_et_identite_inattendue(self):
+        noter = self.journal()
+        api = pc.MusicAssistant(IP, JETON)
+        for statut, contenu, raison in (
+                (403, b"", "Accès"),
+                (500, b"", "HTTP"),
+                (200, b'{"error_code":"secret","message":"secret"}', "commande"),
+                (200, b"secret", "illisible"),
+                (200, TimeoutError("secret"), "Délai")):
+            with self.subTest(statut=statut, raison=raison):
+                self.reponse.status = statut
+                self.reponse.read.side_effect = [contenu]
+                with self.assertRaises(pc.ErreurPC):
+                    api("player_queues/get", queue_id="secret")
+                self.assertEqual(noter.call_args.kwargs["code"], statut)
+                self.assertEqual(noter.call_args.kwargs["niveau"], "erreur")
+                self.assertIn(raison, noter.call_args.args[2])
+        self.reponse.read.side_effect = [b'{"server_id":"secret"}']
+        with self.assertRaises(pc.ErreurPC):
+            api.verifier_serveur("ancien")
+        self.assertIn("Identité", noter.call_args.args[2])
+        self.assertNotIn("secret", str(noter.call_args_list))
+
+    def test_journal_delai_avant_envoi_et_panne_sans_code_http(self):
+        noter = self.journal()
+        with self.assertRaises(pc.ErreurPC):
+            pc.MusicAssistant(IP, JETON, delai=0)("player_queues/play_media", option="replace")
+        self.http.assert_not_called()
+        self.assertIn("avant envoi", noter.call_args.args[2])
+        self.connexion.request.side_effect = OSError(JETON)
+        with self.assertRaises(pc.ErreurPC):
+            pc.MusicAssistant(IP, JETON)("players/all")
+        self.assertIsNone(noter.call_args.kwargs["code"])
+        self.assertIn("Connexion", noter.call_args.args[2])
+        self.assertNotIn(JETON, str(noter.call_args_list))
+
+    def test_journal_n_accepte_que_les_champs_et_valeurs_autorises(self):
+        noter = self.journal()
+        api = pc.MusicAssistant(IP, JETON)
+        self.reponse.read.return_value = b'{"volume_level":"secret","playback_state":"secret"}'
+        api("players/get", player_id="secret", search_query="secret")
+        api("auth/token/create", name="secret")
+        api("commande/secret")
+        for recherche in ("https://secret.test", JETON, "secret\nsecret"):
+            api("music/search", search_query=recherche, media_types=["secret"])
+        self.assertNotIn("secret", str(noter.call_args_list))
+        self.assertNotIn(JETON, str(noter.call_args_list))
+
+    def test_journal_options_et_taille_de_file_sans_reprendre_le_media(self):
+        noter = self.journal()
+        api = pc.MusicAssistant(IP, JETON)
+        api("players/cmd/volume_mute", muted=True)
+        api("players/cmd/volume_set", volume_level=4)
+        self.reponse.read.return_value = b'{"state":"playing","items":2,"current_item":{"name":"secret"}}'
+        api("player_queues/get")
+        traces = noter.call_args_list
+        self.assertIn("Activer la sourdine", traces[0].args[2])
+        self.assertIn("4 %", traces[2].args[2])
+        self.assertIn("En lecture", traces[5].args[2])
+        self.assertIn("2 éléments", traces[5].args[2])
+        self.assertNotIn("secret", str(traces))
+
+    def test_aucun_journal_hors_contexte_et_panne_sans_effet_sur_la_lecture(self):
+        noter = self.journal(False)
+        self.reponse.read.return_value = b'{"server_id":"instance-a"}'
+        api = pc.MusicAssistant(IP)
+        api.verifier_serveur()
+        api("players/all")
+        noter.assert_not_called()
+        noter = self.journal()
+        noter.side_effect = OSError("journal indisponible")
+        signal = Mock()
+        api = pc.MusicAssistant(IP, JETON, lecture_envoyee=signal)
+        self.assertEqual(api.verifier_serveur(), "instance-a")
+        self.assertEqual(api("player_queues/play_media", option="replace"), {"server_id": "instance-a"})
+        signal.assert_called_once_with()
+        self.assertEqual(self.connexion.request.call_count, 4)
 
     def test_api_post_avec_et_sans_session(self):
         self.reponse.read.return_value = b'[{"provider":"sendspin"}]'

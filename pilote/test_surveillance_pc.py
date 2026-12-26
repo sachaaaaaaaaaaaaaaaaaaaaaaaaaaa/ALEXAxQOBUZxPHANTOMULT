@@ -56,7 +56,54 @@ class TestSurveillance(unittest.TestCase):
         self.demarrer = self.enterContext(patch.object(auto, "demarrer"))
         self.demarrer.return_value.poll.return_value = None
         self.sortie = self.enterContext(patch.object(auto, "verifier_sortie"))
+        self.journal = self.enterContext(patch.object(auto, "noter"))
         self.garde = auto.Surveillance(self.profil, Mock())
+
+    def test_journal_transitions_et_lecteur_sans_sondes_repetees(self):
+        self.routage.side_effect = [False, False, True]
+        self.garde.verifier_audio()
+        self.garde.connecte()
+        for _ in range(10):
+            self.temps.sleep(21)
+            self.garde.surveiller_audio()
+        self.garde.lecteur.poll.return_value = 1
+        self.demarrer.return_value = Mock()
+        self.demarrer.return_value.poll.return_value = None
+        self.garde.verifier_audio()
+        messages = [c.args for c in self.journal.call_args_list]
+        self.assertEqual([m[1] for m in messages if m[0] == "Alexa"],
+                         ["Routage en attente", "Routage confirmé"])
+        self.assertEqual([m[1] for m in messages if m[0] == "Sendspin"],
+                         ["Démarrage du lecteur", "Lecteur vérifié", "Redémarrage du lecteur", "Lecteur vérifié"])
+        self.assertEqual(sum(m[0] == "Tunnel" for m in messages), 1)
+        for valeur in ("jeton-fictif", "pc-test", "client-test", "192.168", "sortie-test"):
+            self.assertNotIn(valeur, str(messages))
+
+    def test_journal_retablissement_audio_sans_seconde_confirmation_amazon(self):
+        self.garde.verifier_audio()
+        self.garde.connecte()
+        self.sortie.side_effect = [pc.ErreurPC("hors ligne"), pc.ErreurPC("hors ligne"), None]
+        for _ in range(3):
+            self.temps.sleep(21)
+            self.garde.surveiller_audio()
+        self.routage.assert_called_once()
+        titres = [c.args[1] for c in self.journal.call_args_list]
+        self.assertEqual(titres.count("Routage confirmé"), 1)
+        self.assertEqual(titres[-2:], ["Lecteur ou serveur indisponible", "Lecteur et serveur disponibles"])
+
+    def test_journal_reconnexion_sans_boucle_ni_detail_prive(self):
+        self.vm.side_effect = pc.ErreurPC("Information confidentielle")
+        pauses = []
+        def patienter(secondes):
+            pauses.append(secondes)
+            if len(pauses) == 4:
+                self.garde.arret.touch()
+        self.garde.attendre = patienter
+        self.garde.executer(Mock())
+        messages = [c.args for c in self.journal.call_args_list]
+        self.assertEqual(sum(m[1] == "Reconnexion en attente" for m in messages), 1)
+        self.assertEqual(messages[-1][1], "Relais arrêté")
+        self.assertNotIn("confidentielle", str(messages))
 
     def test_serveur_deja_installe_identifie_sans_demarrer_de_vm(self):
         self.profil["serveur_externe"] = True

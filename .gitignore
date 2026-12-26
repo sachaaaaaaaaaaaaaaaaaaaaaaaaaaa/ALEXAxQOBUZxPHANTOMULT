@@ -22,6 +22,8 @@ studio-maison-*.json
 tests.csv
 lambda.zip
 *.dpapi
+logs-*.sqlite3*
+StudioMaison-logs-*.txt
 automatique.json
 demarrage-tache.txt
 studio.sock*

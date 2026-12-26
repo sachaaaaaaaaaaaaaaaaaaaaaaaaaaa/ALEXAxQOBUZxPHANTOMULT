@@ -11,6 +11,7 @@ from modele_pieces import zones_actives
 from options_pc import OPTIONS, option_pc
 from pieces_pc import commande_pieces, resume_pieces
 from transfert_pc import transferer
+from journal_pc import noter
 
 
 def modele_actuel(profil):
@@ -111,6 +112,8 @@ def executer_voix(service, profil, demande):
             raise Refus("Vérifiez les pièces à commander ensemble dans Commandes Alexa.")
     elif zone not in zones:
         raise Refus("Cette pièce n’est pas synchronisée avec Alexa.")
+    noter("Audio", "Destination vérifiée", "Diffusion collective" if partout else "Lecteur individuel",
+          prive=zone + (" → " + demande["destination"] if isinstance(demande.get("destination"), str) else ""))
     selection = None
     if operation == "Musique":
         service = _service_musique(service)

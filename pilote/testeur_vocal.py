@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 import assistant_alexa as assistant
+import journal_pc
 import modele_pieces as voix
 from connexion_pc import ErreurPC
 from console_pc import ask, manifeste
@@ -230,14 +231,23 @@ def tester(profil, version, index):
         if index + 1 == total:
             _verifier_amazon(skill, normalise)
         conforme = classe == "conforme"
+        attendu = _libelle(cible.action, cible.zone, cible.valeur)
+        bilan = {"conforme": "conforme", "confusion": "écart de reconnaissance", "refus": "refus"}[classe]
+        # L'observation est construite par _comparer à partir du cas local et de
+        # libellés validés. Ne jamais journaliser la réponse libre du profileur.
+        journal_pc.noter("Alexa", "Test de reconnaissance", f"Phrase {index + 1} sur {total} · {bilan}",
+                         niveau="ok" if conforme else "alerte", profil=profil,
+                         prive=f"« {cible.phrase} » · Attendu — {attendu} · Observé — {observe}")
         conseil = ""
         if not conforme:
             conseil = (f"Essayez « {cible.alternative} »." if cible.alternative else
                        "Évitez cette formulation et vérifiez le modèle dans Commandes Alexa.")
         return dict(ok=True, index=index, total=total, message="", conforme=conforme, classe=classe,
-                    phrase=cible.phrase, attendu=_libelle(cible.action, cible.zone, cible.valeur),
+                    phrase=cible.phrase, attendu=attendu,
                     observe=observe, conseil=conseil)
     except Refus as erreur:
+        journal_pc.noter("Alexa", "Test de reconnaissance", "Série à actualiser.", niveau="alerte", profil=profil)
         return dict(ok=False, message=str(erreur), index=index, total=total)
     except (ErreurPC, KeyError, TypeError, ValueError, OSError, AttributeError, IndexError):
+        journal_pc.noter("Alexa", "Test de reconnaissance", "Vérification impossible.", niveau="erreur", profil=profil)
         return dict(ok=False, message=_ECHEC, index=index, total=total)

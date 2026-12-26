@@ -6,14 +6,21 @@ import secrets
 import subprocess
 import time
 
+import journal_pc
 from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil, node_pc, script_ask
 from preuve_alexa import creation_locale
 
 
 PROFIL_ASK = "studio-maison"
+_OPERATIONS_ASK = frozenset({
+    "get-vendor-list", "list-skills-for-vendor", "create-skill-for-vendor", "get-skill-manifest",
+    "update-skill-manifest", "get-skill-status", "get-interaction-model", "set-interaction-model",
+    "get-skill-enablement-status", "set-skill-enablement", "delete-skill-enablement",
+    "simulate-skill", "get-skill-simulation", "profile-nlu",
+})
 
 
-def ask(skill, action, *options):
+def _commande_ask(skill, action):
     racine = dossier_pc()
     cli = script_ask()
     node = node_pc()
@@ -28,23 +35,68 @@ def ask(skill, action, *options):
     arguments.extend(["--profile", PROFIL_ASK])
     if action not in sans_skill and action != "get-skill-status":
         arguments.extend(["--stage", "development"])
+    return arguments, racine
+
+
+def _bilan_ask(operation, reponse, statut):
+    """Un appel CLI réussi peut indiquer une compilation ou une simulation en échec."""
+    if statut is not None and statut >= 400:
+        return "erreur", "Demande refusée par Amazon."
+    if operation == "get-skill-status":
+        cible = "Compilation"
+        for cle in ("body", "interactionModel", "fr-FR", "lastUpdateRequest"):
+            reponse = reponse.get(cle) if isinstance(reponse, dict) else None
+    elif operation == "get-skill-simulation":
+        cible = "Simulation"
+    else:
+        return "ok", "Appel terminé."
+    etat = reponse.get("status") if isinstance(reponse, dict) else None
+    if etat == "IN_PROGRESS":
+        return "info", f"{cible} en cours."
+    if etat in ("SUCCEEDED", "SUCCESSFUL"):
+        return "ok", f"{cible} réussie."
+    if etat == "FAILED":
+        return "erreur", f"{cible} en échec."
+    return "alerte", f"{cible} non confirmée."
+
+
+def ask(skill, action, *options):
+    debut = time.perf_counter()
+    operation = action if action in _OPERATIONS_ASK else "autre opération"
+    statut = None
+    niveau, detail = "erreur", "Configuration ASK indisponible."
     try:
+        arguments, racine = _commande_ask(skill, action)
         resultat = subprocess.run([*arguments, *options], cwd=racine, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   timeout=40, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return json.loads(resultat.stdout) if resultat.stdout.strip() else {}
+        reponse = json.loads(resultat.stdout) if resultat.stdout.strip() else {}
+        if isinstance(reponse, dict):
+            valeur = reponse.get("statusCode")
+            if type(valeur) is int and 100 <= valeur <= 599:
+                statut = valeur
+        niveau, detail = _bilan_ask(operation, reponse, statut)
+        return reponse
     except subprocess.CalledProcessError as e:
         erreur = (e.stderr or b"") + (e.stdout or b"")
         # Le CLI peut inclure des données du compte dans son diagnostic.
         code = re.search(rb'(?:statusCode"|HTTP|status code)\s*:?\s*([45]\d\d)\b', erreur, re.I)
         resume = " HTTP " + code[1].decode("ascii") if code else ""
         incident = ErreurPC(f"Échec Amazon ({action}).{resume} Vérifiez le profil ASK studio-maison.")
-        incident.status_code = int(code[1]) if code else None
+        incident.status_code = statut = int(code[1]) if code else None
         incident.endpoint_manquant = bool(incident.status_code == 400 and b"endpoint" in erreur.lower()
                                           and re.search(rb"required|missing", erreur, re.I))
+        detail = ("Destination manquante." if incident.endpoint_manquant else
+                  "Accès Amazon refusé." if statut in (401, 403) else "Échec de la commande ASK.")
         raise incident from None
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError) as erreur:
+        detail = ("Délai dépassé." if isinstance(erreur, subprocess.TimeoutExpired) else
+                  "Réponse illisible." if isinstance(erreur, ValueError) else "Exécution impossible.")
         raise ErreurPC(f"Échec Amazon ({action}). Vérifiez le profil ASK studio-maison.") from None
+    finally:
+        # Le CLI peut inclure le compte et l'URL de la skill dans toutes ses sorties.
+        journal_pc.noter("Alexa", f"ASK CLI · {operation}", detail, niveau=niveau,
+                         code=statut, duree_ms=round((time.perf_counter() - debut) * 1000))
 
 
 def manifeste(skill):

@@ -1,4 +1,5 @@
 """Passerelle d’événements HA testée sans serveur, jeton réel ou matériel."""
+from contextlib import nullcontext
 import io
 import json
 from pathlib import Path
@@ -39,6 +40,8 @@ class EcouteHA(unittest.TestCase):
         self.enfant.poll.return_value = None
         self.enfant.wait.return_value = 1
         self.profil = PROFIL.copy()
+        self.journal = self.enterContext(patch.object(ha, "noter"))
+        self.suivi = self.enterContext(patch.object(ha, "suivi", return_value=nullcontext()))
         self.configuration = Mock(return_value=CONFIG)
         self.rattacher, self.executer = Mock(), Mock()
         self.ecoute = ha._Ecoute(self.profil, self.dossier / "arreter", self.rattacher,
@@ -49,6 +52,22 @@ class EcouteHA(unittest.TestCase):
         for message in (*messages, None):
             file.put(message)
         return self.ecoute.traiter(self.enfant, file, config or self.ecoute.parametres())
+
+    def test_journal_script_et_etat_sans_donnees_de_la_passerelle(self):
+        self.executer.side_effect = [True, Refus("Information confidentielle")]
+        premier = ordre()
+        self.recevoir({"type": "pret"}, {"type": "vivant"}, premier, premier, premier,
+                      ordre(id="contexte-fictif-2"), {"type": "vivant"})
+        titres = [c.args[1] for c in self.journal.call_args_list]
+        self.assertEqual(titres.count("Écoute active"), 1)
+        self.assertEqual(titres.count("Script reçu"), 2)
+        self.assertEqual(titres.count("Script exécuté"), 1)
+        self.assertEqual(titres.count("Script refusé"), 1)
+        self.assertEqual(titres.count("Événement ignoré"), 1)
+        self.assertEqual(self.suivi.call_count, 2)
+        for secret in (CONFIG["jeton"], CODE, PROFIL["compte"], PROFIL["adresse"],
+                       CONFIG["evenement"], "contexte-fictif", "confidentielle"):
+            self.assertNotIn(secret, str([c.args for c in self.journal.call_args_list]))
 
     def test_pas_de_jeton_hors_de_la_machine_associee(self):
         self.configuration.return_value = None

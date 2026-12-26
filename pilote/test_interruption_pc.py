@@ -1,5 +1,6 @@
 """Interactions et files fictives, sans compte, sans réseau ni lecteur physique."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from copy import deepcopy
 import os
 from pathlib import Path
@@ -37,6 +38,8 @@ class Interruption(unittest.TestCase):
         self.temps.monotonic.return_value = 100
         self.temps.time.return_value = 10000
         self.commandes = []
+        self.journal = self.enterContext(patch.object(audio, "noter"))
+        self.suivi = self.enterContext(patch.object(audio, "suivi_journal", return_value=nullcontext()))
         self.compte = "compte-ma-fictif"
         self.lecteurs = {p["player_id"]: dict(deepcopy(p), playback_state="playing",
                         volume_muted=False, volume_control="native") for p in (ACTIF, DEUX)}
@@ -93,6 +96,32 @@ class Interruption(unittest.TestCase):
         self.temps.monotonic.return_value += secondes
         self.temps.time.return_value += secondes
         audio._pas(self.profil, self.dossier)
+
+    def test_journal_pause_reprise_et_absence_de_bruit(self):
+        self.surveiller()
+        self.ouvrir()
+        for _ in range(10):
+            self.avancer(0.1)
+        audio.terminer(self.profil, AMAZON)
+        self.avancer(2)
+        titres = [c.args[1] for c in self.journal.call_args_list]
+        self.assertEqual(titres, ["Interruption programmée", "Pause envoyée", "Pause confirmée", "Reprise envoyée"])
+        self.suivi.assert_called_with(self.profil, session=AMAZON)
+        for valeur in (AMAZON, "item-fictif", "compte-ma-fictif", "jeton-fictif", "192.168", "Salon"):
+            self.assertNotIn(valeur, str([c.args for c in self.journal.call_args_list]))
+
+    def test_journal_reprise_refusee_et_detection_locale(self):
+        self.surveiller()
+        self.ouvrir(MICRO, local=True)
+        self.avancer()
+        self.lecture.verifier_serveur.side_effect = ErreurPC("Information confidentielle")
+        self.avancer(1)
+        self.avancer(10)
+        messages = [c.args for c in self.journal.call_args_list]
+        self.assertEqual(messages[0][0], "Micro")
+        self.assertEqual(messages[-1][1], "Interruption abandonnée")
+        self.assertNotIn("confidentielle", str(messages))
+        self.assertEqual(self.commandes, [(PC, "pause")])
 
     def test_inactif_ou_parametres_invalides_aucune_interruption(self):
         self.assertFalse(self.ouvrir())
@@ -269,6 +298,9 @@ class Interruption(unittest.TestCase):
         self.assertEqual(retour, sorted(set(retour)))
         self.assertEqual(retour[-1], 8)
         self.assertNotIn("play", retour)
+        self.assertEqual([c.args[1] for c in self.journal.call_args_list],
+                         ["Interruption programmée", "Atténuation démarrée", "Atténuation confirmée",
+                          "Retour au volume initial envoyé"])
 
     def test_ne_pas_corriger_un_changement_manuel_de_volume(self):
         self.surveiller()

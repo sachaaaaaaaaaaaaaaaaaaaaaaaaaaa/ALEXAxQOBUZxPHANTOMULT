@@ -194,6 +194,7 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
             return resultat
         profil = charger_profil()
         from commandes_pc import modele_actuel
+        from journal_pc import cle_logs
         from memoire_pc import minuteries
         natif = profil.get("natif") or {}
         pieces = resume_pieces(profil)
@@ -215,7 +216,7 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         resultat.update({nom: profil.get(nom) is True for nom in OPTIONS_FOYER})
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
-                        cle_options=_cle_options(profil),
+                        cle_options=_cle_options(profil), cle_logs=cle_logs(profil),
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
         resultat["modele_actuel"] = modele_actuel(profil) and not resultat["alexa_desactivee"]
         if resultat["modele_actuel"]:
@@ -401,10 +402,64 @@ def _gestion_alexa(requete):
         return resultat
 
 
+_OPERATIONS = {
+    "reveil_local": "Mot de réveil détecté",
+    "commande": "Commande du lecteur", "choisir": "Lecture du résultat", "option": "Option de lecture",
+    "rechercher": "Recherche dans le catalogue", "bilan": "Diagnostic du foyer",
+    "associer": "Association de la sortie", "demarrer": "Démarrage du relais",
+    "arreter": "Arrêt du relais", "preparer_voix": "Préparation du test vocal",
+    "synchroniser": "Synchronisation des pièces", "diagnostic_alexa": "Diagnostic Alexa",
+    "installer_alexa": "Installation Alexa", "reparer_alexa": "Réparation Alexa",
+    "retirer_alexa": "Désactivation Alexa", "smart_synchroniser": "Synchronisation des scripts",
+    "smart_connecter": "Association Home Assistant", "smart_retirer": "Retrait de scripts",
+    "options_foyer": "Options du foyer", "conversation": "Réglages de conversation",
+    "raccourcis": "Enregistrement des raccourcis", "pieces": "Enregistrement des pièces",
+    "tunnel": "Configuration du tunnel", "detecter_echo": "Détection d’un Echo",
+    "associer_echo": "Association d’un Echo", "importer_zones": "Import des pièces",
+}
+
+
+def _executer_bureau(requete):
+    """Les lectures automatiques et le journal lui-même ne doivent pas polluer la chronologie."""
+    action = requete.get("action") if isinstance(requete, dict) else None
+    if not isinstance(action, str) or (action not in _OPERATIONS and action != "tester_voix"):
+        return executer(requete)
+    from journal_pc import suivi, noter
+    with suivi():
+        if action == "tester_voix":
+            return executer(requete)
+        source = "Micro" if action == "reveil_local" else "Windows"
+        debut = time.perf_counter_ns()
+        noter(source, _OPERATIONS[action], "Demande locale")
+        try:
+            resultat = executer(requete)
+        except Exception:
+            noter(source, _OPERATIONS[action], "Traitement interrompu ou commande refusée.", "erreur",
+                  duree_ms=(time.perf_counter_ns() - debut) // 1_000_000)
+            raise
+        ok = resultat.get("ok") is True
+        noter(source, _OPERATIONS[action], "Demande traitée." if ok else "Demande refusée.",
+              "ok" if ok else "alerte", duree_ms=(time.perf_counter_ns() - debut) // 1_000_000)
+        return resultat
+
+
 def executer(requete):
     if not isinstance(requete, dict):
         raise Refus("Requête invalide.")
     action = requete.get("action")
+    if action == "journal":
+        from journal_pc import consulter
+        return consulter(charger_profil(), requete)
+    if action == "journal_micro":
+        from journal_pc import noter
+        choix = {"ouvert": ("Détection locale active", "ok"), "ferme": ("Microphone coupé", "info"),
+                 "erreur": ("Écoute locale interrompue", "erreur")}
+        type_evenement = requete.get("evenement")
+        if type_evenement not in choix:
+            raise Refus("Événement du microphone inconnu.")
+        titre, niveau = choix[type_evenement]
+        noter("Micro", titre, niveau=niveau, profil=charger_profil())
+        return dict(ok=True, message="")
     if action == "etat":
         groupe = requete.get("zones", []) if requete.get("groupe") is True else None
         return etat(requete.get("adresse", ""), requete.get("piece", "Salon"),
@@ -600,7 +655,7 @@ def repondre(ligne):
     try:
         if len(ligne) > MAX_REQUETE:
             raise Refus("Requête trop longue.")
-        return executer(json.loads(ligne.decode("utf-8-sig")))
+        return _executer_bureau(json.loads(ligne.decode("utf-8-sig")))
     except (Refus, ErreurPC) as erreur:
         return dict(ok=False, message=str(erreur))
     except subprocess.TimeoutExpired:
